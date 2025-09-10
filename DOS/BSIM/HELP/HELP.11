@@ -1,0 +1,17 @@
+You are now entering the name of a BUSINESS SIMULATOR session file.
+
+You may use the [Esc] key to return to the Menu.
+
+Use the [ды] key to enter the file name.
+
+File names (session names) may be up to eight letters long.  You may use any
+letters or numbers in a filename, plus SOME of the special characters on the
+keyboard.  The following special characters ARE allowed in file names:
+      
+         $ , & , # , @ , ! , ' , - , ` , ~ , _ , ( , ) , { , }
+
+An extension of .BS will be added to the filename automatically.  This will
+allow you to easily recognize BUSINESS SIMULATOR sessions on your diskettes.
+      The keys you may use are now flashing on the simulated keyboard below:
+--END--
+

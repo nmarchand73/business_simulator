@@ -1,0 +1,85 @@
+import { Outlet, useNavigate } from 'react-router-dom';
+import { useGame } from '../context/GameContext';
+import { ArrowLeft, Home, HelpCircle } from 'lucide-react';
+
+export default function GameLayout() {
+  const { gameState } = useGame();
+  const navigate = useNavigate();
+
+
+  return (
+    <div 
+      className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-100"
+    >
+      {/* Header */}
+      <header className="bg-white shadow-sm border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-14">
+            {/* Title */}
+            <div className="flex items-center space-x-4">
+              <h1 className="text-xl font-semibold text-gray-900">
+                Business Simulator
+              </h1>
+              
+              {/* Game Status */}
+              {gameState && (
+                <div className="text-sm text-gray-500">
+                  {gameState.session.companyName} • Year {gameState.session.year} • ${gameState.finances.cash.toLocaleString()}
+                </div>
+              )}
+            </div>
+
+            {/* Navigation Controls */}
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={() => navigate(-1)}
+                className="text-gray-600 hover:text-gray-900 p-1"
+                title="Go Back"
+              >
+                <ArrowLeft size={18} />
+              </button>
+              
+              <button
+                onClick={() => navigate('/game')}
+                className="text-gray-600 hover:text-gray-900 p-1"
+                title="Main Menu"
+              >
+                <Home size={18} />
+              </button>
+              
+              <button
+                onClick={() => navigate('/game/help')}
+                className="text-gray-600 hover:text-gray-900 p-1"
+                title="Help"
+              >
+                <HelpCircle size={18} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <Outlet />
+      </main>
+
+      {/* Footer */}
+      <footer className="bg-gray-800 text-white py-4 mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center text-sm">
+            <div className="flex space-x-6">
+              <span>Use mouse to navigate and interact with all elements</span>
+            </div>
+            
+            {gameState && (
+              <div className="text-gray-400">
+                Last Saved: {gameState.session.lastSaved.toLocaleTimeString()}
+              </div>
+            )}
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

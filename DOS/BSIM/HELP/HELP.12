@@ -1,0 +1,19 @@
+You are looking at the Start-Up Menu of BUSINESS SIMULATOR.
+
+You have three possible choices at this time.  To indicate your choice,
+type the number printed next to the action that you want to perform.
+
+Press the [1] key to begin playing a new session from the start.  You will be
+asked to enter some information to identify the new session.  This includes
+the number of players (1 or 2), the name of each player, a name for each
+company, and a three letter stock symbol (an abreviation of the company
+name) for each company.
+
+You may continue playing a session that you had previously saved by pressing
+the [2] key.
+
+You may leave the program (and return to the DOS 'A>' prompt) by
+pressing [Q].
+    The keys you may use now are flashing on the simulated keyboard below:
+--END--
+
