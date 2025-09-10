@@ -33,24 +33,30 @@ export default function GameLayout() {
             <div className="flex items-center space-x-2">
               <button
                 onClick={() => navigate(-1)}
-                className="text-gray-600 hover:text-gray-900 p-1"
+                onKeyDown={(e) => e.key === 'Enter' && navigate(-1)}
+                className="text-gray-600 hover:text-gray-900 p-1 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded"
                 title="Go Back"
+                aria-label="Go back to previous screen"
               >
                 <ArrowLeft size={18} />
               </button>
               
               <button
                 onClick={() => navigate('/game')}
-                className="text-gray-600 hover:text-gray-900 p-1"
+                onKeyDown={(e) => e.key === 'Enter' && navigate('/game')}
+                className="text-gray-600 hover:text-gray-900 p-1 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded"
                 title="Main Menu"
+                aria-label="Go to main menu"
               >
                 <Home size={18} />
               </button>
               
               <button
                 onClick={() => navigate('/game/help')}
-                className="text-gray-600 hover:text-gray-900 p-1"
+                onKeyDown={(e) => e.key === 'Enter' && navigate('/game/help')}
+                className="text-gray-600 hover:text-gray-900 p-1 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded"
                 title="Help"
+                aria-label="Open help and information"
               >
                 <HelpCircle size={18} />
               </button>

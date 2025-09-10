@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useGame } from '../context/GameContext';
 import { Decision } from '../types/game';
 import { TrendingUp, Factory, Lightbulb, ClipboardList } from 'lucide-react';
@@ -6,19 +6,56 @@ import { TrendingUp, Factory, Lightbulb, ClipboardList } from 'lucide-react';
 export default function DecisionScreen() {
   const { gameState, makeDecisions } = useGame();
   const [decisions, setDecisions] = useState<Decision>({});
-
+  const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  
   // Initialize decisions when gameState is available
   useEffect(() => {
     if (gameState) {
-      setDecisions({
+      const initialDecisions = {
         price: gameState.marketing.price || 1000,
         advertisingBudget: gameState.marketing.advertisingBudget || 50000,
         productionLevel: gameState.operations.productionLevel || 1000,
         plantExpansion: gameState.operations.plantExpansion || 0,
         rdBudget: gameState.research.rdBudget || 0
-      });
+      };
+      setDecisions(initialDecisions);
+      
+      // Load any existing draft
+      const draftKey = `draft_decisions_${gameState.session.id}`;
+      const savedDraft = localStorage.getItem(draftKey);
+      if (savedDraft) {
+        try {
+          const draftData = JSON.parse(savedDraft);
+          setDecisions(draftData);
+          setLastSaved(new Date(draftData.lastSaved));
+        } catch (error) {
+          console.warn('Failed to load draft decisions:', error);
+        }
+      }
     }
   }, [gameState]);
+
+  // Auto-save draft decisions
+  const saveDraft = useCallback(() => {
+    if (gameState && Object.keys(decisions).length > 0) {
+      const draftData = {
+        ...decisions,
+        lastSaved: new Date().toISOString()
+      };
+      const draftKey = `draft_decisions_${gameState.session.id}`;
+      localStorage.setItem(draftKey, JSON.stringify(draftData));
+      setLastSaved(new Date());
+    }
+  }, [decisions, gameState]);
+
+  // Auto-save with debouncing
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      saveDraft();
+    }, 2000); // Save 2 seconds after last change
+
+    return () => clearTimeout(timer);
+  }, [decisions, saveDraft]);
   
   const [usePercentage, setUsePercentage] = useState<{[key: string]: boolean}>({});
 
@@ -168,39 +205,52 @@ export default function DecisionScreen() {
     const validation = validateAllDecisions();
     
     if (!validation.isValid) {
-      alert(`❌ Cannot Save Decisions - Errors Found:
+      // Show friendly error message instead of harsh alert
+      const errorMessage = `Please review the following issues before saving your strategy:
 
 ${validation.errors.map(error => `• ${error}`).join('\n')}
 
-Please fix these issues before saving your strategy.`);
+💡 Tip: Check the guidance below each field for help with valid ranges.`;
+      
+      alert(errorMessage);
       return;
     }
 
     if (validation.warnings.length > 0) {
-      const confirmed = confirm(`⚠️ Warning - Risky Strategy Detected:
+      const confirmed = confirm(`📋 Strategy Review - Please Confirm:
 
 ${validation.warnings.map(warning => `• ${warning}`).join('\n')}
 
-These decisions may have negative consequences. Are you sure you want to proceed?`);
+These decisions may have significant impact on your business. Would you like to proceed with this strategy?`);
       
       if (!confirmed) return;
     }
 
     makeDecisions(decisions);
+    
+    // Clear draft after successful save
+    if (gameState) {
+      const draftKey = `draft_decisions_${gameState.session.id}`;
+      localStorage.removeItem(draftKey);
+      setLastSaved(null);
+    }
+    
     // Show confirmation and navigate back
-    alert(`✅ Decisions Saved Successfully!
+    alert(`🎉 Strategy Saved Successfully!
 
-📊 Year ${gameState.session.year + 1} Strategy:
+📊 Your Year ${gameState.session.year + 1} Business Plan:
 • Price: $${decisions.price?.toLocaleString()}
 • Advertising Budget: $${decisions.advertisingBudget?.toLocaleString()}
 • Production Level: ${decisions.productionLevel?.toLocaleString()} units
 • Plant Expansion: $${decisions.plantExpansion?.toLocaleString()}
 ${gameState.session.level >= 3 ? `• R&D Budget: $${decisions.rdBudget?.toLocaleString()}` : ''}
 
-🎯 Next Steps:
-1. Review Pro-Forma Analysis (optional)
+🚀 Ready for the next step! You can now:
+1. Review Pro-Forma Analysis to see projected results
 2. Process Year to execute your strategy
-3. Review Annual Report for results`);
+3. Check Annual Report for detailed outcomes
+
+Great strategic thinking! 💪`);
   };
 
   const decisionCategories = [
@@ -279,14 +329,24 @@ ${gameState.session.level >= 3 ? `• R&D Budget: $${decisions.rdBudget?.toLocal
   return (
     <div className="max-w-4xl mx-auto">
       <div className="card p-6 mb-6 bg-gradient-to-r from-blue-50 to-indigo-50">
-        <div className="flex items-center space-x-3 mb-4">
-          <div className="bg-blue-500 text-white p-3 rounded-lg">
-            <ClipboardList size={24} />
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 space-y-3 sm:space-y-0">
+          <div className="flex items-center space-x-3">
+            <div className="bg-blue-500 text-white p-2 sm:p-3 rounded-lg">
+              <ClipboardList size={20} className="sm:w-6 sm:h-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Strategic Planning</h1>
+              <p className="text-sm sm:text-base text-blue-600 font-medium">Year {gameState.session.year + 1} Business Decisions</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Strategic Planning</h1>
-            <p className="text-blue-600 font-medium">Year {gameState.session.year + 1} Business Decisions</p>
-          </div>
+          
+          {/* Auto-save indicator */}
+          {lastSaved && (
+            <div className="text-xs sm:text-sm text-gray-500 flex items-center space-x-2">
+              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <span>Draft saved {lastSaved.toLocaleTimeString()}</span>
+            </div>
+          )}
         </div>
         
         <p className="text-gray-700 mb-4">
@@ -294,10 +354,10 @@ ${gameState.session.level >= 3 ? `• R&D Budget: $${decisions.rdBudget?.toLocal
           performance in the marketplace and impact your financial results.
         </p>
         
-        <div className="grid md:grid-cols-2 gap-4">
-          <div className="p-4 bg-blue-100 rounded-lg">
-            <h3 className="font-semibold text-blue-900 mb-2">💡 Decision Tips</h3>
-            <ul className="text-sm text-blue-800 space-y-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-3 sm:p-4 bg-blue-100 rounded-lg">
+            <h3 className="font-semibold text-blue-900 mb-2 text-sm sm:text-base">💡 Decision Tips</h3>
+            <ul className="text-xs sm:text-sm text-blue-800 space-y-1">
               <li>• Higher prices = more profit per unit, but fewer sales</li>
               <li>• More advertising = higher market awareness</li>
               <li>• Production capacity limits your sales potential</li>
@@ -306,9 +366,9 @@ ${gameState.session.level >= 3 ? `• R&D Budget: $${decisions.rdBudget?.toLocal
             </ul>
           </div>
           
-          <div className="p-4 bg-green-100 rounded-lg">
-            <h3 className="font-semibold text-green-900 mb-2">📊 Input Methods</h3>
-            <ul className="text-sm text-green-800 space-y-1">
+          <div className="p-3 sm:p-4 bg-green-100 rounded-lg">
+            <h3 className="font-semibold text-green-900 mb-2 text-sm sm:text-base">📊 Input Methods</h3>
+            <ul className="text-xs sm:text-sm text-green-800 space-y-1">
               <li>• Enter exact values directly</li>
               <li>• Or use percentage changes from last year</li>
               <li>• Check the "%" box to switch input modes</li>
@@ -448,21 +508,21 @@ ${gameState.session.level >= 3 ? `• R&D Budget: $${decisions.rdBudget?.toLocal
       </div>
 
       {/* Submit Decisions */}
-      <div className="card p-6 mt-6 bg-gradient-to-r from-green-50 to-blue-50 border-green-200">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-xl font-semibold text-gray-900 flex items-center">
-              <TrendingUp className="mr-2 text-green-600" size={24} />
+      <div className="card p-4 sm:p-6 mt-6 bg-gradient-to-r from-green-50 to-blue-50 border-green-200">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-4 sm:space-y-0">
+          <div className="flex-1">
+            <h3 className="text-lg sm:text-xl font-semibold text-gray-900 flex items-center">
+              <TrendingUp className="mr-2 text-green-600 sm:w-6 sm:h-6" size={20} />
               Finalize Your Strategy
             </h3>
-            <p className="text-gray-700 mt-1">
+            <p className="text-sm sm:text-base text-gray-700 mt-1">
               Ready to commit to your Year {gameState.session.year + 1} business strategy? 
               You can review the Pro-Forma analysis before processing.
             </p>
           </div>
           <button
             onClick={handleSubmitDecisions}
-            className={`px-8 py-4 text-lg font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200 ${
+            className={`px-6 sm:px-8 py-3 sm:py-4 text-base sm:text-lg font-semibold shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-200 w-full sm:w-auto ${
               validateAllDecisions().isValid 
                 ? 'btn btn-primary' 
                 : 'btn bg-red-500 text-white hover:bg-red-600'
