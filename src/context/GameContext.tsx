@@ -1,6 +1,7 @@
 import { createContext, useContext, useReducer, ReactNode } from 'react';
-import { GameState, GameSession, GameLevel, Decision } from '../types/game';
+import { GameState, GameSession, GameLevel, Decision, YearlySnapshot } from '../types/game';
 import { BusinessEngine } from '../engine/BusinessEngine';
+import { INITIAL_GAME_STATE, COMPETITORS, LEVEL_MEMOS } from '../data/gameData';
 
 interface GameContextType {
   gameState: GameState | null;
@@ -40,54 +41,58 @@ function gameReducer(
         lastSaved: new Date()
       };
 
+      // Get level memo for initial event
+      const levelMemo = LEVEL_MEMOS.find(m => m.level === GameLevel.STARTUP) || LEVEL_MEMOS[0];
+      
       const newGameState: GameState = {
         session: newSession,
         finances: {
-          cash: 500000, // Starting $500K venture capital
+          cash: INITIAL_GAME_STATE.STARTING_CASH,
           inventory: 0,
           plant: 0,
-          totalAssets: 500000,
+          totalAssets: INITIAL_GAME_STATE.STARTING_CASH,
           shortTermDebt: 0,
           longTermDebt: 0,
-          commonStock: 500000,
-          retainedEarnings: 0,
-          totalEquity: 500000
+          commonStock: INITIAL_GAME_STATE.STARTING_COMMON_STOCK,
+          retainedEarnings: INITIAL_GAME_STATE.STARTING_RETAINED_EARNINGS,
+          totalEquity: INITIAL_GAME_STATE.STARTING_CASH
         },
         operations: {
-          productionCapacity: 0,
-          productionLevel: 1000, // Starting production of 1000 units
+          productionCapacity: INITIAL_GAME_STATE.STARTING_PRODUCTION_CAPACITY,
+          productionLevel: INITIAL_GAME_STATE.STARTING_PRODUCTION_LEVEL,
           inventoryLevel: 0,
           plantExpansion: 0,
-          manufacturingCost: 600 // Starting manufacturing cost
+          manufacturingCost: INITIAL_GAME_STATE.STARTING_MANUFACTURING_COST
         },
         marketing: {
-          price: 1000, // Starting price of $1000
-          advertisingBudget: 50000, // Starting ad budget of $50K
+          price: INITIAL_GAME_STATE.STARTING_PRICE,
+          advertisingBudget: INITIAL_GAME_STATE.STARTING_ADVERTISING_BUDGET,
           salesForce: 0,
-          marketShare: 0,
+          marketShare: INITIAL_GAME_STATE.STARTING_MARKET_SHARE,
           unitsSold: 0
         },
         research: {
-          rdBudget: 0,
+          rdBudget: INITIAL_GAME_STATE.STARTING_RD_BUDGET,
           currentProjects: [],
-          completedProducts: ['PetBots'],
+          completedProducts: INITIAL_GAME_STATE.STARTING_PRODUCTS,
           enhancementProjects: []
         },
-        competitors: [
-          { name: 'Tandy Corp.', price: 1200, marketShare: 25, strategy: 'conservative' },
-          { name: 'Texas Instruments', price: 1100, marketShare: 25, strategy: 'aggressive' },
-          { name: 'Hewlett-Packard', price: 1400, marketShare: 25, strategy: 'innovative' },
-          { name: 'Apple Computer', price: 1500, marketShare: 25, strategy: 'innovative' }
-        ],
+        competitors: COMPETITORS.map(comp => ({
+          name: comp.name,
+          price: comp.initialPrice,
+          marketShare: comp.initialMarketShare,
+          strategy: comp.strategy
+        })),
         gameEvents: [{
           id: '1',
           type: 'memo',
-          title: 'Welcome to Level I: The Start-Up Phase',
-          content: 'Your company has been formed with $500,000 in venture capital from Renaissance Technologies. You have established a relationship with an Asian supplier for PetBot manufacturing.',
+          title: levelMemo.title,
+          content: levelMemo.content,
           severity: 'info',
           year: 1,
           acknowledged: false
-        }]
+        }],
+        history: [] // Initialize empty history for new sessions
       };
 
       return {
@@ -127,6 +132,33 @@ function gameReducer(
         state.gameState, 
         getCurrentDecisions(state.gameState)
       );
+      
+      // Save historical snapshot before processing
+      const revenue = processedResults.marketing.unitsSold * processedResults.marketing.price;
+      const netIncome = revenue - 
+        (processedResults.marketing.unitsSold * 500) - 
+        processedResults.marketing.advertisingBudget - 
+        processedResults.research.rdBudget;
+      
+      const snapshot: YearlySnapshot = {
+        year: processedResults.session.year,
+        revenue,
+        netIncome,
+        cash: processedResults.finances.cash,
+        marketShare: processedResults.marketing.marketShare,
+        unitsSold: processedResults.marketing.unitsSold,
+        price: processedResults.marketing.price,
+        advertisingBudget: processedResults.marketing.advertisingBudget,
+        totalAssets: processedResults.finances.totalAssets,
+        totalEquity: processedResults.finances.totalEquity,
+        competitors: processedResults.competitors.map(c => ({ ...c }))
+      };
+      
+      // Add to history
+      processedResults.history = [
+        ...(state.gameState.history || []),
+        snapshot
+      ];
       
       // Check for bankruptcy first
       if (BusinessEngine.checkBankruptcy(processedResults)) {

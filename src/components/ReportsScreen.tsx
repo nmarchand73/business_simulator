@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { useGame } from '../context/GameContext';
-import { FileText, TrendingUp, DollarSign, PieChart, BarChart3 } from 'lucide-react';
+import { FileText, TrendingUp, DollarSign, PieChart, BarChart3, Printer, LineChart } from 'lucide-react';
+import RevenueTrendChart from './charts/RevenueTrendChart';
+import MarketShareChart from './charts/MarketShareChart';
+import CompetitorComparisonChart from './charts/CompetitorComparisonChart';
+import FinancialDashboard from './charts/FinancialDashboard';
 
 export default function ReportsScreen() {
   const { gameState } = useGame();
-  const [activeReport, setActiveReport] = useState('income');
+  const [activeReport, setActiveReport] = useState('dashboard');
 
   if (!gameState) {
     return (
@@ -18,6 +22,12 @@ export default function ReportsScreen() {
   }
 
   const reports = [
+    {
+      id: 'dashboard',
+      title: 'Financial Dashboard',
+      icon: LineChart,
+      description: 'Interactive charts and key performance metrics'
+    },
     {
       id: 'income',
       title: 'Income Statement',
@@ -41,13 +51,29 @@ export default function ReportsScreen() {
       title: 'Market Analysis',
       icon: DollarSign,
       description: 'Market share, pricing, and competitive position'
+    },
+    {
+      id: 'visualizations',
+      title: 'Charts & Visualizations',
+      icon: LineChart,
+      description: 'Revenue trends, market share, and competitor comparisons'
     }
   ];
 
   const renderIncomeStatement = () => (
     <div className="space-y-6">
-      <div className="card p-6">
-        <h3 className="text-xl font-semibold mb-4">Income Statement - Year {gameState.session.year}</h3>
+      <div className="card p-6 md:p-8 shadow-md">
+        <div className="mb-6">
+          <h3 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2">Income Statement</h3>
+          <p className="text-sm text-gray-600">Year {gameState.session.year} - Shows your company's profitability</p>
+        </div>
+        
+        <div className="bg-blue-50 border-l-4 border-blue-500 p-4 mb-6 rounded-r-lg">
+          <p className="text-sm text-blue-800">
+            <strong>What is an Income Statement?</strong> It shows your revenue, expenses, and net income 
+            (profit or loss) for the year. A positive net income means you made a profit.
+          </p>
+        </div>
         
         <div className="space-y-4">
           {/* Revenue Section */}
@@ -130,8 +156,18 @@ export default function ReportsScreen() {
 
   const renderBalanceSheet = () => (
     <div className="space-y-6">
-      <div className="card p-6">
-        <h3 className="text-xl font-semibold mb-4">Balance Sheet - Year {gameState.session.year}</h3>
+      <div className="card p-6 md:p-8 shadow-md">
+        <div className="mb-6">
+          <h3 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2">Balance Sheet</h3>
+          <p className="text-sm text-gray-600">Year {gameState.session.year} - Shows your company's financial position</p>
+        </div>
+        
+        <div className="bg-purple-50 border-l-4 border-purple-500 p-4 mb-6 rounded-r-lg">
+          <p className="text-sm text-purple-800">
+            <strong>What is a Balance Sheet?</strong> It shows what you own (assets), what you owe (liabilities), 
+            and your ownership stake (equity). The equation <strong>Assets = Liabilities + Equity</strong> must always balance.
+          </p>
+        </div>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Assets */}
@@ -296,53 +332,91 @@ export default function ReportsScreen() {
 
   const renderReport = () => {
     switch (activeReport) {
+      case 'dashboard': 
+        return (
+          <div>
+            <FinancialDashboard 
+              history={gameState.history || []} 
+              currentYear={gameState.session.year}
+            />
+          </div>
+        );
       case 'income': return renderIncomeStatement();
       case 'balance': return renderBalanceSheet();
       case 'operations': return renderOperationsReport();
       case 'market': return renderMarketAnalysis();
-      default: return renderIncomeStatement();
+      case 'visualizations':
+        return (
+          <div className="space-y-6">
+            <RevenueTrendChart history={gameState.history || []} />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <MarketShareChart gameState={gameState} />
+              <div className="card p-6">
+                <h3 className="text-lg font-semibold mb-4">Competitor Analysis</h3>
+                <CompetitorComparisonChart gameState={gameState} />
+              </div>
+            </div>
+          </div>
+        );
+      default: return (
+        <div>
+          <FinancialDashboard 
+            history={gameState.history || []} 
+            currentYear={gameState.session.year}
+          />
+        </div>
+      );
     }
   };
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="card p-6 mb-6">
-        <div className="flex items-center space-x-3 mb-4">
-          <FileText className="text-primary-600" size={32} />
+    <div className="max-w-7xl mx-auto">
+      {/* Header Section */}
+      <div className="card p-6 md:p-8 mb-8 bg-gradient-to-r from-purple-50 via-pink-50 to-indigo-50 border-l-4 border-purple-500 shadow-lg">
+        <div className="flex items-center space-x-4 mb-4">
+          <div className="bg-purple-600 text-white p-3 rounded-xl shadow-md">
+            <FileText size={32} />
+          </div>
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Annual Report</h1>
-            <p className="text-gray-600">
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-1">Annual Report</h1>
+            <p className="text-base md:text-lg text-purple-700 font-semibold">
               {gameState.session.companyName} - Year {gameState.session.year}
             </p>
           </div>
         </div>
         
-        <p className="text-gray-600">
+        <p className="text-gray-700 text-base md:text-lg leading-relaxed">
           Review your company's financial and operational performance. 
           Use the tabs below to navigate between different report sections.
         </p>
       </div>
 
       {/* Report Navigation */}
-      <div className="card p-4 mb-6">
-        <div className="flex flex-wrap gap-2">
+      <div className="card p-4 md:p-6 mb-8 shadow-md">
+        <div className="flex flex-wrap gap-3 mb-4" id="report-tabs-container">
           {reports.map((report) => (
             <button
               key={report.id}
               onClick={() => setActiveReport(report.id)}
-              className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
+              className={`flex items-center space-x-2 px-5 py-3 rounded-xl transition-all duration-200 font-semibold ${
                 activeReport === report.id
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  ? 'bg-purple-600 text-white shadow-lg transform scale-105'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200 hover:shadow-md'
               }`}
+              data-tutorial={
+                report.id === 'dashboard' ? 'dashboard-tab' :
+                report.id === 'income' ? 'income-tab' :
+                report.id === 'balance' ? 'balance-tab' : undefined
+              }
+              style={{ position: 'relative' }}
             >
-              <report.icon size={16} />
-              <span>{report.title}</span>
+              <report.icon size={20} />
+              <span className="text-base">{report.title}</span>
             </button>
           ))}
         </div>
         
-        <div className="mt-3 text-sm text-gray-600">
+        <div className="text-base text-gray-700 font-medium">
           {reports.find(r => r.id === activeReport)?.description}
         </div>
       </div>
@@ -351,7 +425,7 @@ export default function ReportsScreen() {
       {renderReport()}
 
       {/* Export Options */}
-      <div className="card p-4 mt-6">
+      <div className="card p-4 mt-6 no-print">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-semibold text-gray-900">Export Report</h3>
@@ -360,19 +434,35 @@ export default function ReportsScreen() {
           <div className="space-x-2">
             <button 
               onClick={() => window.print()}
-              className="btn btn-secondary"
+              className="btn btn-secondary flex items-center space-x-2"
+              aria-label="Print report"
             >
-              Print Report (P)
-            </button>
-            <button 
-              onClick={() => alert('PDF export feature coming soon!')}
-              className="btn btn-primary"
-            >
-              Export PDF
+              <Printer size={16} />
+              <span>Print Report</span>
             </button>
           </div>
         </div>
       </div>
+
+      {/* Print Styles */}
+      <style>{`
+        @media print {
+          .no-print {
+            display: none !important;
+          }
+          body {
+            background: white;
+          }
+          .card {
+            box-shadow: none;
+            border: 1px solid #e5e7eb;
+            page-break-inside: avoid;
+          }
+          h1, h2, h3 {
+            page-break-after: avoid;
+          }
+        }
+      `}</style>
     </div>
   );
 }

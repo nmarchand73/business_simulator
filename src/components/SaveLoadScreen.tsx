@@ -1,5 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
+import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import ConfirmDialog from './ConfirmDialog';
+import RenameDialog from './RenameDialog';
 import { Save, Upload, Trash2, Edit, Calendar, Building } from 'lucide-react';
 
 interface SaveLoadScreenProps {
@@ -19,9 +23,14 @@ interface SavedSession {
 
 export default function SaveLoadScreen({ mode }: SaveLoadScreenProps) {
   const { gameState, saveSession, loadSession } = useGame();
+  const navigate = useNavigate();
   const [savedSessions, setSavedSessions] = useState<SavedSession[]>([]);
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [newSessionName, setNewSessionName] = useState('');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [sessionToDelete, setSessionToDelete] = useState<string | null>(null);
+  const [showRenameDialog, setShowRenameDialog] = useState(false);
+  const [sessionToRename, setSessionToRename] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     loadSavedSessions();
@@ -69,35 +78,53 @@ export default function SaveLoadScreen({ mode }: SaveLoadScreenProps) {
     setNewSessionName('');
     loadSavedSessions();
     
-    alert('Session saved successfully!');
+    toast.success('Session saved successfully!', { duration: 3000 });
   };
 
   const handleLoad = () => {
-    if (!selectedSession) return;
+    if (!selectedSession) {
+      toast.error('Please select a session to load');
+      return;
+    }
     
     loadSession(selectedSession);
-    alert('Session loaded successfully!');
+    toast.success('Session loaded successfully!', { duration: 3000 });
+    navigate('/game');
   };
 
   const handleDelete = (sessionId: string) => {
-    if (confirm('Are you sure you want to delete this session? This action cannot be undone.')) {
-      localStorage.removeItem(`bs_session_${sessionId}`);
-      loadSavedSessions();
-      if (selectedSession === sessionId) {
-        setSelectedSession(null);
-      }
+    setSessionToDelete(sessionId);
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDelete = () => {
+    if (!sessionToDelete) return;
+    
+    localStorage.removeItem(`bs_session_${sessionToDelete}`);
+    loadSavedSessions();
+    if (selectedSession === sessionToDelete) {
+      setSelectedSession(null);
     }
+    toast.success('Session deleted', { duration: 2000 });
+    setSessionToDelete(null);
+    setShowDeleteConfirm(false);
   };
 
   const handleRename = (sessionId: string, currentName: string) => {
-    const newName = prompt('Enter new session name:', currentName);
-    if (newName && newName.trim() && newName !== currentName) {
-      const sessionKey = `bs_session_${sessionId}`;
-      const sessionData = JSON.parse(localStorage.getItem(sessionKey) || '{}');
-      sessionData.session.name = newName.trim();
-      localStorage.setItem(sessionKey, JSON.stringify(sessionData));
-      loadSavedSessions();
-    }
+    setSessionToRename({ id: sessionId, name: currentName });
+    setShowRenameDialog(true);
+  };
+
+  const confirmRename = (newName: string) => {
+    if (!sessionToRename) return;
+    
+    const sessionKey = `bs_session_${sessionToRename.id}`;
+    const sessionData = JSON.parse(localStorage.getItem(sessionKey) || '{}');
+    sessionData.session.name = newName;
+    localStorage.setItem(sessionKey, JSON.stringify(sessionData));
+    loadSavedSessions();
+    toast.success('Session renamed successfully', { duration: 2000 });
+    setSessionToRename(null);
   };
 
   const validateSessionName = (name: string): boolean => {
@@ -119,21 +146,24 @@ export default function SaveLoadScreen({ mode }: SaveLoadScreenProps) {
     }
 
     return (
-      <div className="max-w-4xl mx-auto">
-        <div className="card p-6 mb-6">
-          <div className="flex items-center space-x-3 mb-4">
-            <Save className="text-primary-600" size={32} />
+      <div className="max-w-5xl mx-auto">
+        {/* Header Section */}
+        <div className="card p-6 md:p-8 mb-8 bg-gradient-to-r from-gray-50 via-blue-50 to-indigo-50 border-l-4 border-gray-500 shadow-lg">
+          <div className="flex items-center space-x-4 mb-4">
+            <div className="bg-gray-600 text-white p-3 rounded-xl shadow-md">
+              <Save size={32} />
+            </div>
             <div>
-              <h1 className="text-3xl font-bold text-gray-900">Save Session</h1>
-              <p className="text-gray-600">Save your current game progress</p>
+              <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-1">Save Session</h1>
+              <p className="text-base md:text-lg text-gray-700 font-semibold">Save your current game progress</p>
             </div>
           </div>
         </div>
 
         {/* Current Session Info */}
-        <div className="card p-6 mb-6">
-          <h2 className="text-xl font-semibold mb-4">Current Session</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="card p-6 md:p-8 mb-8 shadow-md">
+          <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-6">Current Session</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
             <div className="space-y-3">
               <div className="flex justify-between">
                 <span className="text-gray-600">Session Name:</span>
@@ -166,12 +196,12 @@ export default function SaveLoadScreen({ mode }: SaveLoadScreenProps) {
         </div>
 
         {/* Save Options */}
-        <div className="card p-6">
-          <h3 className="text-lg font-semibold mb-4">Save Options</h3>
+        <div className="card p-6 md:p-8 mb-8 shadow-md">
+          <h3 className="text-xl md:text-2xl font-bold text-gray-900 mb-6">Save Options</h3>
           
-          <div className="space-y-4">
+          <div className="space-y-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-base font-semibold text-gray-900 mb-3">
                 Session Name (optional - up to 8 characters)
               </label>
               <input
@@ -179,25 +209,25 @@ export default function SaveLoadScreen({ mode }: SaveLoadScreenProps) {
                 maxLength={8}
                 value={newSessionName}
                 onChange={(e) => setNewSessionName(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-base font-semibold"
                 placeholder={gameState.session.name}
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-sm text-gray-600 mt-2">
                 Allowed characters: letters, numbers, $ & @ ! ' ` ~ _ ( ) {`{ }`} # -
               </p>
             </div>
 
-            <div className="flex space-x-3">
+            <div className="flex flex-col sm:flex-row gap-4">
               <button
                 onClick={handleSave}
                 disabled={!!newSessionName && !validateSessionName(newSessionName)}
-                className="btn btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 btn btn-primary disabled:opacity-50 disabled:cursor-not-allowed px-6 py-3 text-lg font-bold rounded-xl shadow-lg hover:shadow-xl"
               >
-                Save Session
+                💾 Save Session
               </button>
               <button
                 onClick={() => setNewSessionName('')}
-                className="btn btn-secondary"
+                className="flex-1 btn btn-secondary px-6 py-3 text-lg font-semibold rounded-xl"
               >
                 Clear
               </button>
@@ -207,11 +237,11 @@ export default function SaveLoadScreen({ mode }: SaveLoadScreenProps) {
 
         {/* Existing Sessions */}
         {savedSessions.length > 0 && (
-          <div className="card p-6 mt-6">
-            <h3 className="text-lg font-semibold mb-4">Existing Sessions</h3>
-            <div className="space-y-2">
+          <div className="card p-6 md:p-8 mt-8 shadow-md">
+            <h3 className="text-xl md:text-2xl font-bold text-gray-900 mb-6">Existing Sessions</h3>
+            <div className="space-y-3">
               {savedSessions.map((session) => (
-                <div key={session.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div key={session.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-200 hover:shadow-md transition-all">
                   <div className="flex items-center space-x-3">
                     <Building className="text-gray-400" size={20} />
                     <div>
@@ -235,38 +265,49 @@ export default function SaveLoadScreen({ mode }: SaveLoadScreenProps) {
 
   // Load Mode
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="card p-6 mb-6">
-        <div className="flex items-center space-x-3 mb-4">
-          <Upload className="text-primary-600" size={32} />
+    <div className="max-w-7xl mx-auto">
+      {/* Header Section */}
+      <div className="card p-6 md:p-8 mb-8 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border-l-4 border-blue-500 shadow-lg">
+        <div className="flex items-center space-x-4 mb-4">
+          <div className="bg-blue-600 text-white p-3 rounded-xl shadow-md">
+            <Upload size={32} />
+          </div>
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Load Session</h1>
-            <p className="text-gray-600">Continue a previously saved game</p>
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-1">Load Session</h1>
+            <p className="text-base md:text-lg text-blue-700 font-semibold">Continue a previously saved game</p>
           </div>
         </div>
       </div>
 
       {savedSessions.length === 0 ? (
-        <div className="card p-12 text-center">
-          <Upload size={64} className="mx-auto mb-4 text-gray-300" />
-          <h3 className="text-lg font-medium text-gray-900 mb-2">No Saved Sessions</h3>
-          <p className="text-gray-600">You don't have any saved game sessions yet.</p>
+        <div className="card p-12 md:p-16 text-center shadow-md">
+          <Upload size={64} className="mx-auto mb-6 text-gray-300" />
+          <h3 className="text-2xl font-bold text-gray-900 mb-3">No Saved Sessions</h3>
+          <p className="text-base text-gray-600 mb-8 max-w-md mx-auto">
+            You don't have any saved game sessions yet. Start a new game and save your progress to continue later.
+          </p>
+          <button
+            onClick={() => navigate('/')}
+            className="btn btn-primary px-8 py-3 text-lg font-bold rounded-xl shadow-lg hover:shadow-xl"
+          >
+            Start New Game
+          </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
           {/* Session List */}
           <div className="lg:col-span-2">
-            <div className="card p-6">
-              <h2 className="text-lg font-semibold mb-4">Saved Sessions ({savedSessions.length})</h2>
+            <div className="card p-6 md:p-8 shadow-md">
+              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-6">Saved Sessions ({savedSessions.length})</h2>
               
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {savedSessions.map((session) => (
                   <div
                     key={session.id}
-                    className={`p-4 border rounded-lg cursor-pointer transition-all ${
+                    className={`p-5 md:p-6 border-2 rounded-xl cursor-pointer transition-all duration-200 ${
                       selectedSession === session.id
-                        ? 'border-primary-500 bg-primary-50'
-                        : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                        ? 'border-primary-500 bg-primary-50 shadow-md'
+                        : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 hover:shadow-md'
                     }`}
                     onClick={() => setSelectedSession(session.id)}
                   >
@@ -324,14 +365,14 @@ export default function SaveLoadScreen({ mode }: SaveLoadScreenProps) {
           {/* Session Details & Actions */}
           <div className="lg:col-span-1">
             {selectedSession ? (
-              <div className="card p-6">
+              <div className="card p-6 md:p-8 shadow-md">
                 {(() => {
                   const session = savedSessions.find(s => s.id === selectedSession);
                   if (!session) return <div>Session not found</div>;
 
                   return (
                     <div>
-                      <h3 className="text-lg font-semibold mb-4">Session Details</h3>
+                      <h3 className="text-xl md:text-2xl font-bold text-gray-900 mb-6">Session Details</h3>
                       
                       <div className="space-y-3 mb-6">
                         <div>
@@ -409,6 +450,35 @@ export default function SaveLoadScreen({ mode }: SaveLoadScreenProps) {
           <p>• You can reload the same session multiple times</p>
         </div>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={showDeleteConfirm}
+        onClose={() => {
+          setShowDeleteConfirm(false);
+          setSessionToDelete(null);
+        }}
+        onConfirm={confirmDelete}
+        title="Delete Session"
+        message="Are you sure you want to delete this session? This action cannot be undone."
+        type="danger"
+        confirmText="Delete"
+        cancelText="Cancel"
+      />
+
+      {/* Rename Dialog */}
+      {sessionToRename && (
+        <RenameDialog
+          isOpen={showRenameDialog}
+          onClose={() => {
+            setShowRenameDialog(false);
+            setSessionToRename(null);
+          }}
+          onConfirm={confirmRename}
+          currentName={sessionToRename.name}
+          maxLength={8}
+        />
+      )}
     </div>
   );
 }

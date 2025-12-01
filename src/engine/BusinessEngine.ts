@@ -1,54 +1,56 @@
 // Business Simulation Engine - Based on Original DOS Game Logic
 import { GameState, Decision, CompetitorState, GameEvent, GameLevel } from '../types/game';
+import { INITIAL_GAME_STATE, LEVEL_MEMOS } from '../data/gameData';
 
 export class BusinessEngine {
-  // Market constants based on original game
-  private static readonly BASE_MARKET_SIZE = 10000;
-  private static readonly PRICE_ELASTICITY = 1.5;
-  private static readonly ADVERTISING_EFFECTIVENESS = 0.3;
-  private static readonly BASE_MANUFACTURING_COST = 500;
-  private static readonly OVERHEAD_RATE = 0.15;
+  // Market constants from extracted game data
+  private static readonly BASE_MARKET_SIZE = INITIAL_GAME_STATE.BASE_MARKET_SIZE;
+  // Note: PRICE_ELASTICITY is available for future use in price sensitivity calculations
+  // private static readonly PRICE_ELASTICITY = INITIAL_GAME_STATE.PRICE_ELASTICITY;
+  private static readonly ADVERTISING_EFFECTIVENESS = INITIAL_GAME_STATE.ADVERTISING_EFFECTIVENESS;
+  private static readonly BASE_MANUFACTURING_COST = INITIAL_GAME_STATE.BASE_MANUFACTURING_COST;
+  private static readonly OVERHEAD_RATE = INITIAL_GAME_STATE.OVERHEAD_RATE;
 
-  // Level-specific parameters
+  // Level-specific parameters from extracted game data
   private static readonly LEVEL_CONFIGS = {
     [GameLevel.STARTUP]: {
-      maxProductionCapacity: 0, // Uses Asian supplier
+      maxProductionCapacity: INITIAL_GAME_STATE.MAX_PRODUCTION_CAPACITY[1],
       rdAvailable: false,
       salesForceAvailable: false,
       competitorAggression: 0.8,
-      marketGrowthRate: 0.15,
-      nextLevelTrigger: { metric: 'revenue', threshold: 2000000 } // $2M revenue
+      marketGrowthRate: INITIAL_GAME_STATE.MARKET_GROWTH_RATE_LEVEL_1,
+      nextLevelTrigger: INITIAL_GAME_STATE.LEVEL_2_TRIGGER
     },
     [GameLevel.GROWTH]: {
-      maxProductionCapacity: 50000,
+      maxProductionCapacity: INITIAL_GAME_STATE.MAX_PRODUCTION_CAPACITY[2],
       rdAvailable: false,
       salesForceAvailable: false,
       competitorAggression: 1.0,
-      marketGrowthRate: 0.12,
-      nextLevelTrigger: { metric: 'marketShare', threshold: 15 } // 15% market share
+      marketGrowthRate: INITIAL_GAME_STATE.MARKET_GROWTH_RATE_LEVEL_2,
+      nextLevelTrigger: INITIAL_GAME_STATE.LEVEL_3_TRIGGER
     },
     [GameLevel.INDEPENDENCE]: {
-      maxProductionCapacity: 100000,
+      maxProductionCapacity: INITIAL_GAME_STATE.MAX_PRODUCTION_CAPACITY[3],
       rdAvailable: true,
       salesForceAvailable: true,
       competitorAggression: 1.2,
-      marketGrowthRate: 0.10,
-      nextLevelTrigger: { metric: 'netWorth', threshold: 10000000 } // $10M net worth
+      marketGrowthRate: INITIAL_GAME_STATE.MARKET_GROWTH_RATE_LEVEL_3,
+      nextLevelTrigger: INITIAL_GAME_STATE.LEVEL_4_TRIGGER
     },
     [GameLevel.NEW_PRODUCTS]: {
-      maxProductionCapacity: 200000,
+      maxProductionCapacity: INITIAL_GAME_STATE.MAX_PRODUCTION_CAPACITY[4],
       rdAvailable: true,
       salesForceAvailable: true,
       competitorAggression: 1.4,
-      marketGrowthRate: 0.08,
-      nextLevelTrigger: { metric: 'newProducts', threshold: 3 } // 3 new products launched
+      marketGrowthRate: INITIAL_GAME_STATE.MARKET_GROWTH_RATE_LEVEL_4,
+      nextLevelTrigger: INITIAL_GAME_STATE.LEVEL_5_TRIGGER
     },
     [GameLevel.NEW_MARKETS]: {
-      maxProductionCapacity: 500000,
+      maxProductionCapacity: INITIAL_GAME_STATE.MAX_PRODUCTION_CAPACITY[5],
       rdAvailable: true,
       salesForceAvailable: true,
       competitorAggression: 1.6,
-      marketGrowthRate: 0.06,
+      marketGrowthRate: INITIAL_GAME_STATE.MARKET_GROWTH_RATE_LEVEL_5,
       nextLevelTrigger: null // Final level
     }
   };
@@ -57,7 +59,8 @@ export class BusinessEngine {
    * Process a complete business year simulation
    */
   static processYear(gameState: GameState, decisions: Decision): GameState {
-    const config = this.LEVEL_CONFIGS[gameState.session.level];
+    // Config is used implicitly through LEVEL_CONFIGS access
+    // const config = this.LEVEL_CONFIGS[gameState.session.level];
     
     // Update competitor strategies
     const updatedCompetitors = this.updateCompetitors(gameState.competitors, gameState.session.level);
@@ -268,7 +271,8 @@ export class BusinessEngine {
    * Update competitor strategies and prices
    */
   private static updateCompetitors(competitors: CompetitorState[], level: GameLevel): CompetitorState[] {
-    const config = this.LEVEL_CONFIGS[level];
+    // Get competitor aggression factor from level config (for future use)
+    const aggressionFactor = this.LEVEL_CONFIGS[level].competitorAggression;
     
     return competitors.map(competitor => {
       let newPrice = competitor.price;
@@ -277,9 +281,9 @@ export class BusinessEngine {
       // Implement competitor AI based on strategy
       switch (competitor.strategy) {
         case 'aggressive':
-          // Aggressive competitors cut prices to gain share
-          newPrice = Math.max(400, competitor.price * (0.95 - Math.random() * 0.1));
-          newMarketShare = Math.min(35, competitor.marketShare * (1 + Math.random() * 0.1));
+          // Aggressive competitors cut prices to gain share (scaled by aggression factor)
+          newPrice = Math.max(400, competitor.price * (0.95 - Math.random() * 0.1 * aggressionFactor));
+          newMarketShare = Math.min(35, competitor.marketShare * (1 + Math.random() * 0.1 * aggressionFactor));
           break;
           
         case 'conservative':
@@ -361,63 +365,24 @@ export class BusinessEngine {
   }
 
   /**
-   * Check if player qualifies for level advancement
+   * Check if player qualifies for level advancement (DEPRECATED - use checkLevelProgression instead)
+   * This method is kept for backward compatibility but should use threshold-based criteria
    */
-  private static checkLevelAdvancement(gameState: GameState, financialResults: any): GameLevel {
-    const currentLevel = gameState.session.level;
-    const year = gameState.session.year;
-    const cash = financialResults.finances.cash;
-    const revenue = financialResults.revenue;
-    
-    // Level advancement criteria based on original game
-    switch (currentLevel) {
-      case GameLevel.STARTUP:
-        // Advance to Growth after successful operations (typically year 3-4)
-        if (year >= 3 && cash > 200000 && revenue > 500000) {
-          return GameLevel.GROWTH;
-        }
-        break;
-        
-      case GameLevel.GROWTH:
-        // Advance to Independence after establishing manufacturing
-        if (year >= 6 && cash > 500000 && gameState.finances.plant > 1000000) {
-          return GameLevel.INDEPENDENCE;
-        }
-        break;
-        
-      case GameLevel.INDEPENDENCE:
-        // Advance to New Products after R&D success
-        if (year >= 9 && gameState.research.rdBudget > 100000 && revenue > 2000000) {
-          return GameLevel.NEW_PRODUCTS;
-        }
-        break;
-        
-      case GameLevel.NEW_PRODUCTS:
-        // Advance to New Markets after multi-product success
-        if (year >= 12 && revenue > 5000000 && gameState.marketing.marketShare > 15) {
-          return GameLevel.NEW_MARKETS;
-        }
-        break;
+  private static checkLevelAdvancement(gameState: GameState, _financialResults: any): GameLevel {
+    // Use the proper threshold-based progression check
+    const progressionCheck = this.checkLevelProgression(gameState);
+    if (progressionCheck.shouldAdvance && progressionCheck.newLevel) {
+      return progressionCheck.newLevel;
     }
-    
-    return currentLevel;
+    return gameState.session.level;
   }
 
   /**
-   * Get level advancement message content
+   * Get level advancement message content from extracted game data
    */
   private static getLevelAdvancementMessage(level: GameLevel): string {
-    const messages = {
-      [GameLevel.GROWTH]: `Congratulations! You have entered LEVEL II: THE GROWTH PHASE!\n\nNow that your company has begun to establish itself, you have decided to have your Asian Supplier stop manufacturing Pet-Bots for you after this year. Therefore, you are going to have to build, finance, and operate your own factory and in the process take your company public in an Initial Public Offering (IPO) by selling Common Stock on the Over-The-Counter Exchange (OTC).\n\nReview your Business Plan for detailed descriptions of your new decisions, reports, financing considerations, and the Pro Forma Planner.`,
-      
-      [GameLevel.INDEPENDENCE]: `Congratulations! You have entered LEVEL III: THE INDEPENDENCE PHASE!\n\nRenaissance Technologies, your venture capital firm, has sold off all of its Common Stock holdings in your company and has left you completely on your own. In order to realize even greater marketing efficiencies, you have decided to replace your independent sales representatives with your own sales force, set a commission policy for your salespeople, and establish a credit policy for your customers. You must also establish and fund a formalized Research & Development department and set specific budgets for R&D expenditures on Pet Bots and other proposed future products.\n\nReview your Business Plan for detailed descriptions of your new decisions.`,
-      
-      [GameLevel.NEW_PRODUCTS]: `Congratulations! You have entered Level IV: THE NEW PRODUCTS PHASE!\n\nIn this phase you will be introducing new products into the marketplace as they are developed. Your R&D department will notify you when new products have been completed and are ready for market. In addition, your Marketing department will send you a memo which includes their marketing decision recommendations and sales forecasts.\n\nReview your Business Plan for descriptions of your new decisions.`,
-      
-      [GameLevel.NEW_MARKETS]: `Congratulations! You have entered the most challenging level, Level V: THE NEW MARKETS PHASE!\n\nYou have grown large enough to enter new geographical markets beyond the Eastern U.S.A. The two markets into which you can expand are the Western U.S.A. and Canada. Both markets will take three years to reach their full potential once you enter them. When developed to full size, the Western market will be equal in size to the Eastern market, and the Canadian market will be half the size of the Eastern market.`
-    };
-    
-    return messages[level] || 'Level advancement achieved!';
+    const levelMemo = LEVEL_MEMOS.find(m => m.level === level);
+    return levelMemo ? levelMemo.content : 'Level advancement achieved!';
   }
 
 
@@ -514,59 +479,24 @@ export class BusinessEngine {
   }
 
   /**
-   * Generate events for level transitions
+   * Generate events for level transitions using extracted game data
    */
-  private static generateLevelTransitionEvents(oldLevel: GameLevel, newLevel: GameLevel): GameEvent[] {
+  private static generateLevelTransitionEvents(_oldLevel: GameLevel, newLevel: GameLevel): GameEvent[] {
     const events: GameEvent[] = [];
     
-    switch (newLevel) {
-      case GameLevel.GROWTH:
-        events.push({
-          id: Date.now().toString(),
-          type: 'memo',
-          title: 'Level II: Growth Phase Unlocked',
-          content: 'Your Asian supplier relationship has ended. You must now build your own manufacturing facilities and prepare for an IPO. New factory construction options are now available.',
-          severity: 'info',
-          year: 0, // Will be set by caller
-          acknowledged: false
-        });
-        break;
-        
-      case GameLevel.INDEPENDENCE:
-        events.push({
-          id: Date.now().toString(),
-          type: 'memo',
-          title: 'Level III: Independence Phase Unlocked',
-          content: 'You have achieved independence from venture capital! You can now establish your own sales force, implement credit policies, and build a formalized R&D department.',
-          severity: 'info',
-          year: 0,
-          acknowledged: false
-        });
-        break;
-        
-      case GameLevel.NEW_PRODUCTS:
-        events.push({
-          id: Date.now().toString(),
-          type: 'memo',
-          title: 'Level IV: New Products Phase Unlocked',
-          content: 'Your R&D efforts have paid off! You can now launch new products and manage multiple product lines. Market introduction strategies are now critical.',
-          severity: 'info',
-          year: 0,
-          acknowledged: false
-        });
-        break;
-        
-      case GameLevel.NEW_MARKETS:
-        events.push({
-          id: Date.now().toString(),
-          type: 'memo',
-          title: 'Level V: New Markets Phase Unlocked',
-          content: 'Congratulations on reaching the final level! You can now expand into Western USA and Canadian markets while maintaining your existing operations.',
-          severity: 'info',
-          year: 0,
-          acknowledged: false
-        });
-        break;
+    // Find the memo for the new level
+    const levelMemo = LEVEL_MEMOS.find(m => m.level === newLevel);
+    
+    if (levelMemo) {
+      events.push({
+        id: `level_${newLevel}_${Date.now()}`,
+        type: 'memo',
+        title: levelMemo.title,
+        content: levelMemo.content,
+        severity: 'success',
+        year: 0, // Will be set by caller
+        acknowledged: false
+      });
     }
     
     return events;

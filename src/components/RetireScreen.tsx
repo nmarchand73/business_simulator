@@ -1,10 +1,14 @@
+import { useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import ConfirmDialog from './ConfirmDialog';
 import { Trophy, DollarSign, Building, LogOut } from 'lucide-react';
 
 export default function RetireScreen() {
   const { gameState } = useGame();
   const navigate = useNavigate();
+  const [showRetireConfirm, setShowRetireConfirm] = useState(false);
 
   if (!gameState) {
     return (
@@ -18,10 +22,38 @@ export default function RetireScreen() {
   }
 
   const handleRetire = () => {
-    if (confirm('Are you sure you want to retire and end this session? This action cannot be undone.')) {
-      // Clear the current session and return to startup
-      navigate('/');
+    setShowRetireConfirm(true);
+  };
+
+  const confirmRetire = () => {
+    // Auto-save before retiring
+    if (gameState) {
+      try {
+        const sessionKey = `bs_session_${gameState.session.id}`;
+        const sessionData = {
+          ...gameState,
+          session: {
+            ...gameState.session,
+            lastSaved: new Date()
+          }
+        };
+        localStorage.setItem(sessionKey, JSON.stringify(sessionData));
+        toast.success('Session saved before retirement', { duration: 2000 });
+      } catch (error) {
+        console.error('Failed to auto-save before retirement:', error);
+        toast.error('Failed to save session', { duration: 2000 });
+      }
     }
+    
+    // Clear the current session and return to startup
+    toast.success('Session ended. Thank you for playing!', { duration: 3000 });
+    setTimeout(() => {
+      // Clear session from context by navigating away
+      // The context will handle clearing when no session is found
+      navigate('/');
+      // Force a page reload to clear all state
+      window.location.href = '/';
+    }, 1500);
   };
 
   const calculateFinalScore = () => {
@@ -54,32 +86,53 @@ export default function RetireScreen() {
   const revenue = gameState.marketing.unitsSold * gameState.marketing.price;
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-5xl mx-auto">
       {/* Header */}
-      <div className="card p-6 mb-6">
-        <div className="flex items-center space-x-3 mb-4">
-          <Trophy className="text-primary-600" size={32} />
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Retirement Summary</h1>
-            <p className="text-gray-600">Review your business legacy</p>
+      <div className="card p-6 md:p-8 mb-8 bg-gradient-to-r from-yellow-50 via-amber-50 to-orange-50 border-l-4 border-yellow-500 shadow-lg">
+        <div className="flex items-center space-x-4 mb-4">
+          <div className="bg-yellow-600 text-white p-3 rounded-xl shadow-md">
+            <Trophy size={32} />
           </div>
+          <div>
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-1">Retirement Summary</h1>
+            <p className="text-base md:text-lg text-gray-700 font-semibold">Review your business legacy and final performance</p>
+          </div>
+        </div>
+        
+        <div className="bg-yellow-100 border border-yellow-300 rounded-lg p-4 mt-4">
+          <p className="text-sm text-yellow-900">
+            <strong>Retiring from Business Simulator?</strong> This will end your current session. 
+            Your progress will be saved automatically. You can always start a new game or load a saved session.
+          </p>
         </div>
       </div>
 
       {/* Performance Summary */}
-      <div className="card p-6 mb-6 bg-gradient-to-r from-primary-50 to-primary-100">
+      <div className="card p-6 md:p-8 mb-8 bg-gradient-to-r from-primary-50 to-primary-100 shadow-md">
         <div className="text-center mb-6">
           <div className="flex items-center justify-center mb-4">
             <Trophy className={`${performance.color} mr-3`} size={48} />
             <div>
-              <h2 className={`text-3xl font-bold ${performance.color}`}>{performance.rating}</h2>
-              <p className="text-primary-800">{performance.description}</p>
+              <h2 className={`text-3xl md:text-4xl font-bold ${performance.color}`}>{performance.rating}</h2>
+              <p className="text-primary-800 text-base">{performance.description}</p>
             </div>
           </div>
-          <div className="text-4xl font-bold text-primary-900 mb-2">
+          <div className="text-4xl md:text-5xl font-bold text-primary-900 mb-2">
             {finalScore.toLocaleString()} Points
           </div>
-          <p className="text-primary-700">Final Business Score</p>
+          <p className="text-primary-700 text-lg font-semibold">Final Business Score</p>
+        </div>
+        
+        <div className="bg-white/60 border border-gray-200 rounded-lg p-4">
+          <p className="text-sm text-gray-700 mb-2 font-semibold">
+            📊 How is your score calculated?
+          </p>
+          <ul className="text-xs text-gray-600 space-y-1 text-left max-w-md mx-auto">
+            <li>• <strong>Net Worth:</strong> ${(netWorth / 1000).toFixed(0)} points (${netWorth.toLocaleString()} ÷ 1000)</li>
+            <li>• <strong>Market Share:</strong> {Math.round(gameState.marketing.marketShare * 100)} points ({gameState.marketing.marketShare.toFixed(1)}% × 100)</li>
+            <li>• <strong>Level Bonus:</strong> {gameState.session.level * 1000} points (Level {gameState.session.level} × 1000)</li>
+            <li>• <strong>Efficiency Bonus:</strong> {Math.max(0, (20 - gameState.session.year) * 100)} points (completed in {gameState.session.year} years)</li>
+          </ul>
         </div>
       </div>
 
@@ -177,6 +230,18 @@ export default function RetireScreen() {
           </button>
         </div>
       </div>
+
+      {/* Retire Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={showRetireConfirm}
+        onClose={() => setShowRetireConfirm(false)}
+        onConfirm={confirmRetire}
+        title="Retire and End Session"
+        message="Are you sure you want to retire and end this session? This action cannot be undone."
+        type="warning"
+        confirmText="Retire & Exit"
+        cancelText="Continue Playing"
+      />
 
       {/* Fun Facts */}
       <div className="card p-4 mt-6 bg-gray-50">

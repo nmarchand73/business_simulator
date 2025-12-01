@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
 import { Decision } from '../types/game';
-import { Calculator, TrendingUp, FileText, DollarSign } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Calculator, TrendingUp, FileText, DollarSign, Printer, CheckCircle } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 export default function ProFormaScreen() {
-  const { gameState, calculateProForma } = useGame();
+  const { gameState, calculateProForma, makeDecisions } = useGame();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('projections');
   const [salesProjection, setSalesProjection] = useState(1000);
   const [testDecisions, setTestDecisions] = useState<Decision>({
@@ -62,19 +65,38 @@ export default function ProFormaScreen() {
     }));
   };
 
+  const handleUseTheseValues = () => {
+    if (!gameState) return;
+    
+    // Apply test decisions to actual game decisions
+    makeDecisions(testDecisions);
+    
+    toast.success(
+      'Pro-Forma values applied to your decisions! Review them in the Decisions screen.',
+      { duration: 4000 }
+    );
+    
+    // Optionally navigate to decisions screen
+    setTimeout(() => {
+      navigate('/game/decisions');
+    }, 1500);
+  };
+
   const renderSalesProjections = () => (
-    <div className="space-y-6">
-      <div className="card p-6">
-        <h3 className="text-xl font-semibold mb-4">Sales Projection Screen</h3>
-        <p className="text-gray-600 mb-6">
-          Enter a forecast of unit sales. The Planner uses these sales projections and your decisions 
-          to generate the Pro-Forma Income Statement and Pro-Forma Balance Sheet.
-        </p>
+    <div className="space-y-8">
+      <div className="card p-6 md:p-8 shadow-md">
+        <div className="mb-6">
+          <h3 className="text-2xl md:text-3xl font-bold text-gray-900 mb-3">Sales Projection Screen</h3>
+          <p className="text-base md:text-lg text-gray-700 leading-relaxed">
+            Enter a forecast of unit sales. The Planner uses these sales projections and your decisions 
+            to generate the Pro-Forma Income Statement and Pro-Forma Balance Sheet.
+          </p>
+        </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Sales Projection Input */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+          <div className="bg-blue-50 p-6 rounded-xl border-2 border-blue-200">
+            <label className="block text-base font-semibold text-gray-900 mb-3">
               Projected Unit Sales
             </label>
             <input
@@ -84,17 +106,18 @@ export default function ProFormaScreen() {
               step="100"
               value={salesProjection}
               onChange={(e) => setSalesProjection(parseInt(e.target.value) || 0)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary-500"
+              className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-lg font-semibold"
+              data-tutorial="sales-projection"
             />
-            <p className="text-xs text-gray-500 mt-1">Units expected to sell this year</p>
+            <p className="text-sm text-gray-600 mt-2">Units expected to sell this year</p>
           </div>
           
           {/* Test Decisions */}
-          <div className="space-y-4">
-            <h4 className="font-medium text-gray-900">Test Decisions</h4>
+          <div className="space-y-5 bg-indigo-50 p-6 rounded-xl border-2 border-indigo-200" data-tutorial="test-decisions">
+            <h4 className="text-lg font-bold text-gray-900 mb-4">Test Decisions</h4>
             
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-semibold text-gray-900 mb-2">
                 Price per Unit
               </label>
               <input
@@ -103,12 +126,12 @@ export default function ProFormaScreen() {
                 max="5000"
                 value={testDecisions.price || 0}
                 onChange={(e) => handleDecisionChange('price', parseInt(e.target.value) || 0)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary-500"
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-base font-semibold"
               />
             </div>
             
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-semibold text-gray-900 mb-2">
                 Advertising Budget
               </label>
               <input
@@ -118,13 +141,13 @@ export default function ProFormaScreen() {
                 step="1000"
                 value={testDecisions.advertisingBudget || 0}
                 onChange={(e) => handleDecisionChange('advertisingBudget', parseInt(e.target.value) || 0)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary-500"
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-base font-semibold"
               />
             </div>
             
             {gameState.session.level >= 3 && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-semibold text-gray-900 mb-2">
                   R&D Budget
                 </label>
                 <input
@@ -134,7 +157,7 @@ export default function ProFormaScreen() {
                   step="5000"
                   value={testDecisions.rdBudget || 0}
                   onChange={(e) => handleDecisionChange('rdBudget', parseInt(e.target.value) || 0)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary-500"
+                  className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-base font-semibold"
                 />
               </div>
             )}
@@ -144,37 +167,60 @@ export default function ProFormaScreen() {
 
       {/* Current vs Pro-Forma Comparison */}
       {proFormaResults && (
-        <div className="card p-6">
-          <h4 className="text-lg font-semibold mb-4">Scenario Comparison</h4>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <div className="text-center p-3 bg-gray-50 rounded-lg">
-              <div className="font-semibold">Projected Revenue</div>
-              <div className="text-lg font-mono text-green-600">
+        <div className="card p-6 md:p-8 bg-gradient-to-r from-green-50 to-blue-50 border-2 border-green-300 shadow-lg">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6 space-y-4 md:space-y-0">
+            <div>
+              <h4 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2">Scenario Comparison</h4>
+              <p className="text-sm text-gray-600">Review projected results based on your test decisions</p>
+            </div>
+            <button
+              onClick={handleUseTheseValues}
+              className="btn btn-primary flex items-center justify-center space-x-2 px-6 py-3 text-lg font-bold shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all rounded-xl"
+              title="Apply these test values to your actual decisions"
+              data-tutorial="use-values-button"
+            >
+              <CheckCircle size={20} />
+              <span>Use These Values</span>
+            </button>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+            <div className="text-center p-5 bg-white rounded-xl shadow-md border-2 border-gray-200">
+              <div className="text-sm font-semibold text-gray-600 mb-2 uppercase tracking-wide">Projected Revenue</div>
+              <div className="text-2xl md:text-3xl font-bold text-green-600">
                 ${proFormaResults.revenue.toLocaleString()}
               </div>
             </div>
-            <div className="text-center p-3 bg-gray-50 rounded-lg">
-              <div className="font-semibold">Projected Profit</div>
-              <div className={`text-lg font-mono ${
+            <div className="text-center p-5 bg-white rounded-xl shadow-md border-2 border-gray-200">
+              <div className="text-sm font-semibold text-gray-600 mb-2 uppercase tracking-wide">Projected Profit</div>
+              <div className={`text-2xl md:text-3xl font-bold ${
                 proFormaResults.netIncome >= 0 ? 'text-green-600' : 'text-red-600'
               }`}>
                 ${proFormaResults.netIncome.toLocaleString()}
               </div>
             </div>
-            <div className="text-center p-3 bg-gray-50 rounded-lg">
-              <div className="font-semibold">Cash Flow</div>
-              <div className={`text-lg font-mono ${
+            <div className="text-center p-5 bg-white rounded-xl shadow-md border-2 border-gray-200">
+              <div className="text-sm font-semibold text-gray-600 mb-2 uppercase tracking-wide">Cash Flow</div>
+              <div className={`text-2xl md:text-3xl font-bold ${
                 proFormaResults.cashFlow >= 0 ? 'text-green-600' : 'text-red-600'
               }`}>
                 ${proFormaResults.cashFlow.toLocaleString()}
               </div>
             </div>
-            <div className="text-center p-3 bg-gray-50 rounded-lg">
-              <div className="font-semibold">Units Sold</div>
-              <div className="text-lg font-mono text-blue-600">
+            <div className="text-center p-5 bg-white rounded-xl shadow-md border-2 border-gray-200">
+              <div className="text-sm font-semibold text-gray-600 mb-2 uppercase tracking-wide">Units Sold</div>
+              <div className="text-2xl md:text-3xl font-bold text-blue-600">
                 {salesProjection.toLocaleString()}
               </div>
             </div>
+          </div>
+          <div className="bg-blue-50 border-2 border-blue-300 rounded-xl p-4 mt-6">
+            <p className="text-sm text-gray-700 text-center font-medium mb-2">
+              💡 <strong>Ready to use these values?</strong>
+            </p>
+            <p className="text-xs text-gray-600 text-center">
+              Click "Use These Values" above to copy these test decisions to your actual game decisions. 
+              You can still review and adjust them in the Decisions screen before processing the year.
+            </p>
           </div>
         </div>
       )}
@@ -407,44 +453,47 @@ export default function ProFormaScreen() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="card p-6 mb-6">
-        <div className="flex items-center space-x-3 mb-4">
-          <Calculator className="text-primary-600" size={32} />
+    <div className="max-w-7xl mx-auto">
+      {/* Header Section - Already updated above, this is the fallback */}
+      <div className="card p-6 md:p-8 mb-8 bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50 border-l-4 border-indigo-500 shadow-lg">
+        <div className="flex items-center space-x-4 mb-4">
+          <div className="bg-indigo-600 text-white p-3 rounded-xl shadow-md">
+            <Calculator size={32} />
+          </div>
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Pro-Forma Planner</h1>
-            <p className="text-gray-600">
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-1">Pro-Forma Planner</h1>
+            <p className="text-base md:text-lg text-indigo-700 font-semibold">
               Test scenarios and aid in financial planning
             </p>
           </div>
         </div>
         
-        <p className="text-gray-600">
+        <p className="text-gray-700 text-base md:text-lg leading-relaxed">
           The Pro-Forma Planner consists of 3 screens and allows you to do WHAT IF analysis in a flash! 
           Whenever a decision or sales projection is changed, the Pro-Forma statements are automatically updated.
         </p>
       </div>
 
-      {/* Tab Navigation */}
-      <div className="card p-4 mb-6">
-        <div className="flex flex-wrap gap-2">
+      {/* Tab Navigation - Already updated above, this is the fallback */}
+      <div className="card p-4 md:p-6 mb-8 shadow-md">
+        <div className="flex flex-wrap gap-3 mb-4">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center space-x-2 px-4 py-3 rounded-lg transition-colors ${
+              className={`flex items-center space-x-2 px-5 py-3 rounded-xl transition-all duration-200 font-semibold ${
                 activeTab === tab.id
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  ? 'bg-indigo-600 text-white shadow-lg transform scale-105'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200 hover:shadow-md'
               }`}
             >
-              <tab.icon size={16} />
-              <span className="font-medium">{tab.title}</span>
+              <tab.icon size={20} />
+              <span className="text-base">{tab.title}</span>
             </button>
           ))}
         </div>
         
-        <div className="mt-3 text-sm text-gray-600">
+        <div className="text-base text-gray-700 font-medium">
           {tabs.find(t => t.id === activeTab)?.description}
         </div>
       </div>
@@ -453,16 +502,48 @@ export default function ProFormaScreen() {
       {renderContent()}
 
       {/* Instructions */}
-      <div className="card p-4 mt-6">
-        <h3 className="font-semibold text-gray-900 mb-2">How to Use the Pro-Forma Planner</h3>
-        <div className="text-sm text-gray-600 space-y-1">
-          <p>• Start with the Sales Projections tab to enter your forecast and test decisions</p>
-          <p>• View the Pro-Forma Income Statement to see projected profitability</p>
-          <p>• Check the Pro-Forma Balance Sheet to understand financial position impact</p>
-          <p>• All projections update automatically when you change inputs</p>
-          <p>• Use this for strategic planning and "what-if" scenario analysis</p>
+      <div className="card p-4 mt-6 no-print">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-semibold text-gray-900 mb-2">How to Use the Pro-Forma Planner</h3>
+            <div className="text-sm text-gray-600 space-y-1">
+              <p>• Start with the Sales Projections tab to enter your forecast and test decisions</p>
+              <p>• View the Pro-Forma Income Statement to see projected profitability</p>
+              <p>• Check the Pro-Forma Balance Sheet to understand financial position impact</p>
+              <p>• All projections update automatically when you change inputs</p>
+              <p>• Use this for strategic planning and "what-if" scenario analysis</p>
+            </div>
+          </div>
+          <button 
+            onClick={() => window.print()}
+            className="btn btn-secondary flex items-center space-x-2 ml-4"
+            aria-label="Print pro-forma"
+          >
+            <Printer size={16} />
+            <span>Print</span>
+          </button>
         </div>
       </div>
+
+      {/* Print Styles */}
+      <style>{`
+        @media print {
+          .no-print {
+            display: none !important;
+          }
+          body {
+            background: white;
+          }
+          .card {
+            box-shadow: none;
+            border: 1px solid #e5e7eb;
+            page-break-inside: avoid;
+          }
+          h1, h2, h3 {
+            page-break-after: avoid;
+          }
+        }
+      `}</style>
     </div>
   );
 }

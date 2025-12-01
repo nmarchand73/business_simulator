@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom';
 import { GameProvider } from './context/GameContext';
+import { TutorialProvider } from './context/TutorialContext';
 import MainMenu from './components/MainMenu';
 import StartupScreen from './components/StartupScreen';
 import DecisionScreen from './components/DecisionScreen';
@@ -14,25 +15,28 @@ import GameLayout from './components/GameLayout';
 
 function App() {
   return (
-    <GameProvider>
-      <div className="game-screen">
-        <Routes>
-          <Route path="/" element={<StartupScreen />} />
-          <Route path="/game" element={<GameLayout />}>
-            <Route index element={<MainMenu />} />
-            <Route path="decisions" element={<DecisionScreen />} />
-            <Route path="proforma" element={<ProFormaScreen />} />
-            <Route path="reports" element={<ReportsScreen />} />
-            <Route path="journal" element={<JournalScreen />} />
-            <Route path="memos" element={<MemosScreen />} />
-            <Route path="help" element={<HelpScreen />} />
-            <Route path="save" element={<SaveLoadScreen mode="save" />} />
-            <Route path="load" element={<SaveLoadScreen mode="load" />} />
-            <Route path="retire" element={<RetireScreen />} />
-          </Route>
-        </Routes>
-      </div>
-    </GameProvider>
+    <TutorialProvider>
+      <GameProvider>
+        <div className="game-screen">
+          <Routes>
+            <Route path="/" element={<StartupScreen />} />
+            <Route path="/help" element={<HelpScreen standalone={true} />} />
+            <Route path="/game" element={<GameLayout />}>
+              <Route index element={<MainMenu />} />
+              <Route path="decisions" element={<DecisionScreen />} />
+              <Route path="proforma" element={<ProFormaScreen />} />
+              <Route path="reports" element={<ReportsScreen />} />
+              <Route path="journal" element={<JournalScreen />} />
+              <Route path="memos" element={<MemosScreen />} />
+              <Route path="help" element={<HelpScreen standalone={false} />} />
+              <Route path="save" element={<SaveLoadScreen mode="save" />} />
+              <Route path="load" element={<SaveLoadScreen mode="load" />} />
+              <Route path="retire" element={<RetireScreen />} />
+            </Route>
+          </Routes>
+        </div>
+      </GameProvider>
+    </TutorialProvider>
   );
 }
 

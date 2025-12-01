@@ -1,6 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
+import { useTutorial } from '../context/TutorialContext';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import ConfirmDialog from './ConfirmDialog';
+import { ONBOARDING_TUTORIAL } from '../data/tutorials';
 import { 
   ClipboardList, 
   Play, 
@@ -12,12 +16,44 @@ import {
   LogOut,
   TrendingUp,
   Building2,
-  Calculator
+  Calculator,
+  Loader2
 } from 'lucide-react';
 
 export default function MainMenu() {
   const { gameState, processYear } = useGame();
+  const { startTutorial, isTutorialCompleted } = useTutorial();
   const navigate = useNavigate();
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [showProcessConfirm, setShowProcessConfirm] = useState(false);
+
+  // Check if this is first time user and offer onboarding
+  useEffect(() => {
+    if (gameState && gameState.session.year === 1 && !isTutorialCompleted('onboarding')) {
+      // Check if user has completed any actions
+      const hasInteracted = localStorage.getItem('bs_has_interacted');
+      if (!hasInteracted) {
+        // Show onboarding after a short delay
+        setTimeout(() => {
+          toast.success(
+            'Welcome! Click the tutorial button (📚) in the bottom right to learn the basics.',
+            { 
+              duration: 6000,
+              icon: '📚'
+            }
+          );
+          // Also show a button to start tutorial
+          setTimeout(() => {
+            const shouldStart = window.confirm('Would you like to start the interactive tutorial now?');
+            if (shouldStart) {
+              startTutorial(ONBOARDING_TUTORIAL);
+            }
+          }, 3000);
+          localStorage.setItem('bs_has_interacted', 'true');
+        }, 2000);
+      }
+    }
+  }, [gameState, startTutorial, isTutorialCompleted]);
 
   if (!gameState) {
     return (
@@ -125,43 +161,35 @@ export default function MainMenu() {
     }
   ];
 
-  const handleProcessYear = async () => {
-    if (!decisionsReady) return;
+  const handleProcessYear = () => {
+    if (!decisionsReady) {
+      toast.error('Please make your business decisions first');
+      return;
+    }
     
-    const confirmed = window.confirm(`🎯 Process Year ${gameState.session.year + 1}
+    setShowProcessConfirm(true);
+  };
+
+  const confirmProcessYear = async () => {
+    setIsProcessing(true);
+    setShowProcessConfirm(false);
     
-Are you ready to execute your business strategy?
-
-This will:
-• Apply your pricing and marketing decisions
-• Run the market simulation for one year
-• Generate financial results and performance metrics
-• Advance to Year ${gameState.session.year + 2}
-
-⚠️ This action cannot be undone. Continue?`);
-    
-    if (confirmed) {
-      try {
-        processYear();
-        // Show success message
-        setTimeout(() => {
-          alert(`🎉 Year ${gameState.session.year} Complete!
-
-Your business simulation has been processed successfully.
-
-📊 Key Results:
-• Market performance has been calculated
-• Financial statements have been updated
-• New business events may have occurred
-
-📋 What's Next:
-• Review your Annual Report for detailed results
-• Check Executive Memos for important updates
-• Plan your strategy for Year ${gameState.session.year + 1}`);
-        }, 1000);
-      } catch (error) {
-        alert('❌ Error processing year. Please try again.');
-      }
+    try {
+      // Simulate processing time for better UX
+      await new Promise(resolve => setTimeout(resolve, 500));
+      processYear();
+      
+      // Show success toast
+      setTimeout(() => {
+        toast.success(
+          `Year ${gameState.session.year} complete! Check your Annual Report for results.`,
+          { duration: 5000 }
+        );
+        setIsProcessing(false);
+      }, 1000);
+    } catch (error) {
+      toast.error('Error processing year. Please try again.');
+      setIsProcessing(false);
     }
   };
 
@@ -178,7 +206,7 @@ Your business simulation has been processed successfully.
   };
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-6xl mx-auto" data-tutorial="main-menu">
       {/* Company Status Header */}
       <div className="card p-6 mb-8">
         <div className="flex items-center justify-between">
@@ -222,208 +250,186 @@ Your business simulation has been processed successfully.
         </p>
       </div>
 
-      {/* Workflow Progress */}
-      <div className="card p-6 mb-8 bg-gradient-to-r from-blue-50 to-green-50">
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">📋 Year {gameState.session.year} Workflow</h2>
-        <div className="flex items-center space-x-4 overflow-x-auto pb-2">
-          {[
-            { 
-              step: 1, 
-              title: 'Make Decisions', 
-              id: 'decisions', 
-              ready: workflowState.decisionsCompleted, 
-              status: workflowState.decisionsCompleted ? 'completed' : 'current',
-              clickable: true 
-            },
-            { 
-              step: 2, 
-              title: 'Review Pro-Forma', 
-              id: 'proforma', 
-              ready: workflowState.decisionsCompleted, 
-              status: workflowState.proFormaReviewed ? 'completed' : workflowState.decisionsCompleted ? 'available' : 'locked',
-              clickable: workflowState.decisionsCompleted 
-            },
-            { 
-              step: 3, 
-              title: 'Process Year', 
-              id: 'process', 
-              ready: workflowState.readyToProcess, 
-              status: workflowState.readyToProcess ? 'ready' : 'locked',
-              clickable: workflowState.readyToProcess 
-            }
-          ].map((step, index) => (
-            <div key={step.id} className="flex items-center">
-              <button
-                onClick={() => step.clickable && navigate(`/game/${step.id}`)}
-                disabled={!step.clickable}
-                className={`flex items-center space-x-2 px-4 py-3 rounded-lg transition-all border-2 ${
-                  step.status === 'completed' 
-                    ? 'bg-green-100 text-green-800 border-green-300 shadow-md hover:bg-green-200' 
-                    : step.status === 'current'
-                    ? 'bg-blue-100 text-blue-800 border-blue-300 shadow-md ring-2 ring-blue-200 hover:bg-blue-200'
-                    : step.status === 'available'
-                    ? 'bg-yellow-50 text-yellow-800 border-yellow-300 hover:bg-yellow-100'
-                    : step.status === 'ready'
-                    ? 'bg-green-50 text-green-700 border-green-400 shadow-lg animate-pulse hover:bg-green-100'
-                    : 'bg-gray-100 text-gray-500 border-gray-200 cursor-not-allowed'
-                } ${step.clickable ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
-                  step.status === 'completed' 
-                    ? 'bg-green-600 text-white' 
-                    : step.status === 'current'
-                    ? 'bg-blue-600 text-white animate-pulse'
-                    : step.status === 'available'
-                    ? 'bg-yellow-500 text-white'
-                    : step.status === 'ready'
-                    ? 'bg-green-600 text-white animate-bounce'
-                    : 'bg-gray-400 text-white'
-                }`}>
-                  {step.status === 'completed' ? '✓' : 
-                   step.status === 'current' ? '▶' :
-                   step.status === 'available' ? step.step :
-                   step.status === 'ready' ? '🚀' :
-                   step.step}
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-sm font-medium">{step.title}</span>
-                  <span className="text-xs opacity-75">
-                    {step.status === 'completed' ? 'Completed' :
-                     step.status === 'current' ? 'In Progress' :
-                     step.status === 'available' ? 'Available' :
-                     step.status === 'ready' ? 'Ready to Execute!' :
-                     'Locked'}
-                  </span>
-                </div>
-              </button>
-              {index < 2 && (
-                <div className={`w-8 h-0.5 mx-2 ${step.ready ? 'bg-green-300' : 'bg-gray-300'}`} />
-              )}
+      {/* Main Workflow - Logical Flow */}
+      <div className="mb-8">
+        <h2 className="text-2xl font-bold text-gray-900 mb-6">🎯 Your Workflow</h2>
+        
+        {/* Core Workflow Steps - Linear Flow */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+          {/* Step 1: Make Decisions */}
+          <button
+            onClick={() => navigate('/game/decisions')}
+            onKeyDown={(e) => e.key === 'Enter' && navigate('/game/decisions')}
+            className={`card p-6 text-left group hover:shadow-lg transition-all duration-200 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 ${
+              workflowState.decisionsCompleted 
+                ? 'bg-green-50 border-2 border-green-300' 
+                : 'bg-blue-50 border-2 border-blue-300 ring-2 ring-blue-200'
+            }`}
+            aria-label="Make business decisions"
+            data-tutorial="decisions-button"
+          >
+            <div className="flex items-start justify-between mb-4">
+              <div className={`${workflowState.decisionsCompleted ? 'bg-green-600' : 'bg-blue-600'} text-white p-3 rounded-lg`}>
+                <ClipboardList size={24} />
+              </div>
+              <div className={`px-3 py-1 rounded-full text-sm font-semibold ${
+                workflowState.decisionsCompleted 
+                  ? 'bg-green-200 text-green-800' 
+                  : 'bg-blue-200 text-blue-800'
+              }`}>
+                {workflowState.decisionsCompleted ? '✓ Done' : 'Step 1'}
+              </div>
             </div>
-          ))}
-        </div>
-        {!workflowState.decisionsCompleted && (
-          <p className="text-sm text-blue-700 mt-3 flex items-center">
-            <ClipboardList size={16} className="mr-2" />
-            Start by making your business decisions for Year {gameState.session.year + 1}
-          </p>
-        )}
-        {workflowState.decisionsCompleted && !workflowState.readyToProcess && (
-          <p className="text-sm text-yellow-700 mt-3 flex items-center">
-            <Calculator size={16} className="mr-2" />
-            Decisions saved! Consider reviewing Pro-Forma analysis, then process the year.
-          </p>
-        )}
-        {workflowState.readyToProcess && (
-          <p className="text-sm text-green-700 mt-3 flex items-center">
-            <Play size={16} className="mr-2" />
-            🚀 Ready to process your decisions and advance to Year {gameState.session.year + 1}!
-            {workflowState.proFormaReviewed && (
-              <span className="ml-2 text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
-                Pro-Forma Reviewed ✓
-              </span>
+            <h3 className="text-xl font-bold text-gray-900 mb-2 group-hover:text-primary-600 transition-colors">
+              Make Decisions
+            </h3>
+            <p className="text-gray-700 mb-3">
+              Set your pricing, advertising, and production levels for Year {gameState.session.year + 1}
+            </p>
+            {!workflowState.decisionsCompleted && (
+              <div className="text-sm text-blue-700 font-medium">Click to start →</div>
             )}
-          </p>
+          </button>
+
+          {/* Step 2: Process Year */}
+          <button
+            onClick={handleProcessYear}
+            onKeyDown={(e) => e.key === 'Enter' && handleProcessYear()}
+            disabled={!workflowState.readyToProcess || isProcessing}
+            className={`card p-6 text-left group hover:shadow-lg transition-all duration-200 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 ${
+              workflowState.readyToProcess && !isProcessing
+                ? 'bg-green-50 border-2 border-green-400 shadow-lg animate-pulse' 
+                : workflowState.decisionsCompleted
+                ? 'bg-yellow-50 border-2 border-yellow-300'
+                : 'bg-gray-100 border-2 border-gray-300 opacity-60 cursor-not-allowed'
+            }`}
+            aria-label="Process the year"
+            data-tutorial="process-button"
+          >
+            <div className="flex items-start justify-between mb-4">
+              <div className={`${
+                workflowState.readyToProcess && !isProcessing
+                  ? 'bg-green-600 animate-bounce' 
+                  : workflowState.decisionsCompleted
+                  ? 'bg-yellow-500'
+                  : 'bg-gray-400'
+              } text-white p-3 rounded-lg`}>
+                {isProcessing ? <Loader2 className="animate-spin" size={24} /> : <Play size={24} />}
+              </div>
+              <div className={`px-3 py-1 rounded-full text-sm font-semibold ${
+                workflowState.readyToProcess && !isProcessing
+                  ? 'bg-green-200 text-green-800' 
+                  : workflowState.decisionsCompleted
+                  ? 'bg-yellow-200 text-yellow-800'
+                  : 'bg-gray-200 text-gray-600'
+              }`}>
+                {isProcessing ? 'Processing...' : workflowState.readyToProcess ? '🚀 Ready' : 'Step 2'}
+              </div>
+            </div>
+            <h3 className="text-xl font-bold text-gray-900 mb-2 group-hover:text-primary-600 transition-colors">
+              Process Year
+            </h3>
+            <p className="text-gray-700 mb-3">
+              Execute your decisions and advance to the next year of simulation
+            </p>
+            {workflowState.readyToProcess && !isProcessing && (
+              <div className="text-sm text-green-700 font-medium">Click to execute →</div>
+            )}
+            {!workflowState.decisionsCompleted && (
+              <div className="text-sm text-gray-500">Complete Step 1 first</div>
+            )}
+          </button>
+
+          {/* Step 3: Review Results */}
+          <button
+            onClick={() => navigate('/game/reports')}
+            onKeyDown={(e) => e.key === 'Enter' && navigate('/game/reports')}
+            className="card p-6 text-left group hover:shadow-lg transition-all duration-200 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 bg-purple-50 border-2 border-purple-300"
+            aria-label="Review annual report"
+            data-tutorial="reports-button"
+          >
+            <div className="flex items-start justify-between mb-4">
+              <div className="bg-purple-600 text-white p-3 rounded-lg">
+                <FileText size={24} />
+              </div>
+              <div className="px-3 py-1 rounded-full text-sm font-semibold bg-purple-200 text-purple-800">
+                Step 3
+              </div>
+            </div>
+            <h3 className="text-xl font-bold text-gray-900 mb-2 group-hover:text-primary-600 transition-colors">
+              Review Results
+            </h3>
+            <p className="text-gray-700 mb-3">
+              Analyze your financial performance, market position, and operational metrics
+            </p>
+            <div className="text-sm text-purple-700 font-medium">View reports →</div>
+          </button>
+        </div>
+
+        {/* Workflow Status Message */}
+        {!workflowState.decisionsCompleted && (
+          <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded mb-6">
+            <div className="flex items-center">
+              <ClipboardList className="text-blue-600 mr-3" size={20} />
+              <div>
+                <p className="text-blue-900 font-medium">Start by making your business decisions</p>
+                <p className="text-blue-700 text-sm">Set your strategy for Year {gameState.session.year + 1} to begin</p>
+              </div>
+            </div>
+          </div>
+        )}
+        {workflowState.decisionsCompleted && workflowState.readyToProcess && (
+          <div className="bg-green-50 border-l-4 border-green-500 p-4 rounded mb-6">
+            <div className="flex items-center">
+              <Play className="text-green-600 mr-3" size={20} />
+              <div>
+                <p className="text-green-900 font-medium">Ready to process the year!</p>
+                <p className="text-green-700 text-sm">Your decisions are saved. Click "Process Year" to execute your strategy.</p>
+              </div>
+            </div>
+          </div>
         )}
       </div>
 
-      {/* Primary Workflow - Simplified */}
+      {/* Planning & Analysis Tools */}
       <div className="mb-8">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6">🎯 Your Next Steps</h2>
-        
-        {/* Show primary action prominently */}
-        {!workflowState.decisionsCompleted && (
-          <div className="mb-6 p-4 sm:p-6 bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-lg">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-4 sm:space-y-0">
-              <div className="flex items-center space-x-3 sm:space-x-4">
-                <div className="bg-blue-500 text-white p-2 sm:p-3 rounded-lg">
-                  <ClipboardList size={20} className="sm:w-6 sm:h-6" />
-                </div>
-                <div>
-                  <h3 className="text-lg sm:text-xl font-semibold text-blue-900">Start Your Strategy</h3>
-                  <p className="text-sm sm:text-base text-blue-700">Make your business decisions for Year {gameState.session.year + 1}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => navigate('/game/decisions')}
-                onKeyDown={(e) => e.key === 'Enter' && navigate('/game/decisions')}
-                className="btn btn-primary text-base sm:text-lg px-4 sm:px-6 py-2 sm:py-3 w-full sm:w-auto focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
-                aria-label="Make business decisions for the upcoming year"
-              >
-                Make Decisions →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Show workflow steps when decisions are ready */}
-        {workflowState.decisionsCompleted && (
-          <div className="mb-6 p-4 sm:p-6 bg-gradient-to-r from-green-50 to-blue-50 border-2 border-green-200 rounded-lg">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-4 sm:space-y-0">
-              <div className="flex items-center space-x-3 sm:space-x-4">
-                <div className="bg-green-500 text-white p-2 sm:p-3 rounded-lg">
-                  <Play size={20} className="sm:w-6 sm:h-6" />
-                </div>
-                <div>
-                  <h3 className="text-lg sm:text-xl font-semibold text-green-900">Ready to Execute!</h3>
-                  <p className="text-sm sm:text-base text-green-700">Your decisions are saved. Process the year to see results.</p>
-                </div>
-              </div>
-              <button
-                onClick={handleProcessYear}
-                onKeyDown={(e) => e.key === 'Enter' && handleProcessYear()}
-                className="btn bg-green-600 text-white hover:bg-green-700 text-base sm:text-lg px-4 sm:px-6 py-2 sm:py-3 w-full sm:w-auto focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
-                aria-label="Process the current year and advance to next year"
-              >
-                Process Year 🚀
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Secondary actions in a more compact layout */}
+        <h3 className="text-lg font-semibold text-gray-700 mb-4">📊 Planning & Analysis</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {menuItems.filter(item => item.priority <= 3 && item.id !== 'decisions' && item.id !== 'process').map((item) => (
+          {menuItems.filter(item => item.id === 'proforma' || item.id === 'reports').map((item) => (
             <button
               key={item.id}
               onClick={() => handleMenuClick(item)}
               onKeyDown={(e) => e.key === 'Enter' && handleMenuClick(item)}
               disabled={item.status === 'disabled'}
-              className={`menu-item text-left group h-24 flex items-center space-x-3 relative ${
-                item.status === 'disabled' 
-                  ? 'opacity-60 cursor-not-allowed' 
-                  : 'hover:shadow-md focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
-              } transition-all duration-200`}
+              className={`menu-item text-left group flex items-center justify-between hover:shadow-md transition-all duration-200 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 ${
+                item.status === 'disabled' ? 'opacity-60 cursor-not-allowed' : ''
+              }`}
               aria-label={`${item.title}: ${item.description}`}
+              data-tutorial={item.id === 'proforma' ? 'proforma-button' : item.id === 'reports' ? 'reports-button' : undefined}
             >
-              <div className={`${item.color} text-white p-2 rounded-lg ${
-                item.status !== 'disabled' ? 'group-hover:scale-110' : ''
-              } transition-transform`}>
-                <item.icon size={20} />
-              </div>
-              <div className="flex-1">
-                <h3 className={`font-medium ${
-                  item.status !== 'disabled' 
-                    ? 'text-gray-900 group-hover:text-primary-600' 
-                    : 'text-gray-500'
-                } transition-colors`}>
-                  {item.title}
-                </h3>
-                <p className={`text-sm ${
-                  item.status !== 'disabled' ? 'text-gray-600' : 'text-gray-400'
-                }`}>
-                  {item.description}
-                </p>
+              <div className="flex items-center space-x-3">
+                <div className={`${item.color} text-white p-2 rounded-lg group-hover:scale-110 transition-transform`}>
+                  <item.icon size={20} />
+                </div>
+                <div>
+                  <h4 className="font-medium text-gray-900 group-hover:text-primary-600 transition-colors">
+                    {item.title}
+                  </h4>
+                  <p className="text-sm text-gray-600">
+                    {item.description}
+                  </p>
+                </div>
               </div>
             </button>
           ))}
         </div>
       </div>
 
-      {/* Information & Reports */}
+      {/* Information & Intelligence */}
       <div className="mb-8">
-        <h3 className="text-lg font-semibold text-gray-700 mb-4">📊 Business Intelligence</h3>
+        <h3 className="text-lg font-semibold text-gray-700 mb-4">📰 Information & Intelligence</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {menuItems.filter(item => item.priority > 3 && item.priority < 7).map((item) => (
+          {menuItems.filter(item => item.id === 'journal' || item.id === 'memos').map((item) => (
             <button
               key={item.id}
               onClick={() => handleMenuClick(item)}
@@ -458,7 +464,9 @@ Your business simulation has been processed successfully.
             <button
               key={item.id}
               onClick={() => handleMenuClick(item)}
-              className="menu-item text-left group flex items-center space-x-3 hover:shadow-md transition-all duration-200"
+              onKeyDown={(e) => e.key === 'Enter' && handleMenuClick(item)}
+              className="menu-item text-left group flex items-center space-x-3 hover:shadow-md transition-all duration-200 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+              aria-label={`${item.title}: ${item.description}`}
             >
               <div className={`${item.color} text-white p-2 rounded-lg group-hover:scale-110 transition-transform`}>
                 <item.icon size={20} />
@@ -479,7 +487,9 @@ Your business simulation has been processed successfully.
             <button
               key={item.id}
               onClick={() => handleMenuClick(item)}
-              className="menu-item text-left group flex items-center space-x-3 hover:shadow-md transition-all duration-200"
+              onKeyDown={(e) => e.key === 'Enter' && handleMenuClick(item)}
+              className="menu-item text-left group flex items-center space-x-3 hover:shadow-md transition-all duration-200 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+              aria-label={`${item.title}: ${item.description}`}
             >
               <item.icon className="text-gray-500 group-hover:text-primary-600 transition-colors" size={20} />
               <div>
@@ -509,6 +519,26 @@ Your business simulation has been processed successfully.
           </div>
         </div>
       </div>
+
+      {/* Process Year Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={showProcessConfirm}
+        onClose={() => setShowProcessConfirm(false)}
+        onConfirm={confirmProcessYear}
+        title={`Process Year ${gameState.session.year + 1}`}
+        message={`Are you ready to execute your business strategy?
+
+This will:
+• Apply your pricing and marketing decisions
+• Run the market simulation for one year
+• Generate financial results and performance metrics
+• Advance to Year ${gameState.session.year + 2}
+
+⚠️ This action cannot be undone. Continue?`}
+        type="warning"
+        confirmText="Process Year"
+        cancelText="Cancel"
+      />
     </div>
   );
 }

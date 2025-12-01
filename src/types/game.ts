@@ -20,6 +20,20 @@ export enum GameLevel {
   NEW_MARKETS = 5   // Level V: New Markets Phase
 }
 
+export interface YearlySnapshot {
+  year: number;
+  revenue: number;
+  netIncome: number;
+  cash: number;
+  marketShare: number;
+  unitsSold: number;
+  price: number;
+  advertisingBudget: number;
+  totalAssets: number;
+  totalEquity: number;
+  competitors: CompetitorState[];
+}
+
 export interface GameState {
   session: GameSession;
   finances: FinancialState;
@@ -28,6 +42,7 @@ export interface GameState {
   research: ResearchState;
   competitors: CompetitorState[];
   gameEvents: GameEvent[];
+  history?: YearlySnapshot[]; // Historical data for charts
 }
 
 export interface FinancialState {

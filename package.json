@@ -11,17 +11,26 @@
     "lint": "eslint src --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "type-check": "tsc --noEmit"
   },
-  "keywords": ["business", "simulation", "education", "management", "strategy"],
+  "keywords": [
+    "business",
+    "simulation",
+    "education",
+    "management",
+    "strategy"
+  ],
   "author": "Business Simulator Modern Team",
   "license": "MIT",
   "dependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-router-dom": "^6.8.1",
+    "@headlessui/react": "^2.2.9",
     "chart.js": "^4.2.1",
-    "react-chartjs-2": "^5.2.0",
+    "clsx": "^1.2.1",
     "lucide-react": "^0.323.0",
-    "clsx": "^1.2.1"
+    "react": "^18.2.0",
+    "react-chartjs-2": "^5.2.0",
+    "react-dom": "^18.2.0",
+    "react-hot-toast": "^2.6.0",
+    "react-joyride": "^2.9.3",
+    "react-router-dom": "^6.8.1"
   },
   "devDependencies": {
     "@types/react": "^18.0.28",

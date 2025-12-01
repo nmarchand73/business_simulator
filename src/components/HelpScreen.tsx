@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, BookOpen, Lightbulb, DollarSign, Users, BarChart3, Settings } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
+import { ChevronLeft, ChevronRight, BookOpen, Lightbulb, DollarSign, Users, BarChart3, Settings, Search, X } from 'lucide-react';
 
 interface HelpTopic {
   id: string;
@@ -222,25 +223,68 @@ GENERAL PRINCIPLES
   }
 ];
 
-export default function HelpScreen() {
+interface HelpScreenProps {
+  standalone?: boolean;
+}
+
+export default function HelpScreen({ standalone = false }: HelpScreenProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [selectedTopic, setSelectedTopic] = useState<HelpTopic>(helpTopics[0]);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [previousPath, setPreviousPath] = useState<string>('/');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Track previous location for back navigation
+  useEffect(() => {
+    if (location.state?.from) {
+      setPreviousPath(location.state.from);
+    } else if (!standalone) {
+      setPreviousPath('/game');
+    }
+  }, [location, standalone]);
+
+  // Enable keyboard shortcuts (F1, T, etc.) - always call hook (handles standalone internally)
+  useKeyboardShortcuts();
+
+  const handleBack = () => {
+    if (standalone) {
+      navigate('/');
+    } else {
+      navigate(previousPath);
+    }
+  };
+
+  // Filter topics based on search query
+  const filteredTopics = useMemo(() => {
+    if (!searchQuery.trim()) return helpTopics;
+    
+    const query = searchQuery.toLowerCase();
+    return helpTopics.filter(topic => 
+      topic.title.toLowerCase().includes(query) ||
+      topic.content.toLowerCase().includes(query) ||
+      topic.category.toLowerCase().includes(query)
+    );
+  }, [searchQuery]);
 
   const categories = {
-    basics: helpTopics.filter(t => t.category === 'basics'),
-    gameplay: helpTopics.filter(t => t.category === 'gameplay'), 
-    strategy: helpTopics.filter(t => t.category === 'strategy'),
-    reference: helpTopics.filter(t => t.category === 'reference')
+    basics: filteredTopics.filter(t => t.category === 'basics'),
+    gameplay: filteredTopics.filter(t => t.category === 'gameplay'), 
+    strategy: filteredTopics.filter(t => t.category === 'strategy'),
+    reference: filteredTopics.filter(t => t.category === 'reference')
   };
 
   const navigateToTopic = (direction: 'prev' | 'next') => {
+    const topics = filteredTopics.length > 0 ? filteredTopics : helpTopics;
+    const currentTopicIndex = topics.findIndex(t => t.id === selectedTopic.id);
     const newIndex = direction === 'prev' 
-      ? Math.max(0, currentIndex - 1)
-      : Math.min(helpTopics.length - 1, currentIndex + 1);
+      ? Math.max(0, currentTopicIndex - 1)
+      : Math.min(topics.length - 1, currentTopicIndex + 1);
     
-    setCurrentIndex(newIndex);
-    setSelectedTopic(helpTopics[newIndex]);
+    if (topics[newIndex]) {
+      setCurrentIndex(helpTopics.findIndex(t => t.id === topics[newIndex].id));
+      setSelectedTopic(topics[newIndex]);
+    }
   };
 
   const selectTopic = (topic: HelpTopic) => {
@@ -257,11 +301,39 @@ export default function HelpScreen() {
           <h1 className="text-3xl font-bold text-gray-900">Business Simulator Help</h1>
         </div>
         <button
-          onClick={() => navigate(-1)}
+          onClick={handleBack}
           className="btn-secondary"
         >
-          Back to Game
+          {standalone ? 'Back to Start' : 'Back to Game'}
         </button>
+      </div>
+
+      {/* Search Bar */}
+      <div className="card p-4 mb-6">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search help topics..."
+            className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              aria-label="Clear search"
+            >
+              <X size={18} />
+            </button>
+          )}
+        </div>
+        {searchQuery && (
+          <p className="text-sm text-gray-600 mt-2">
+            Found {filteredTopics.length} topic{filteredTopics.length !== 1 ? 's' : ''} matching "{searchQuery}"
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
@@ -270,15 +342,28 @@ export default function HelpScreen() {
           <div className="card p-4 sticky top-4">
             <h3 className="font-semibold text-gray-900 mb-4">Help Topics</h3>
             
-            {Object.entries(categories).map(([categoryKey, topics]) => (
-              <div key={categoryKey} className="mb-4">
-                <h4 className="text-sm font-medium text-gray-600 uppercase tracking-wide mb-2">
-                  {categoryKey === 'basics' ? 'Getting Started' :
-                   categoryKey === 'gameplay' ? 'Game Mechanics' :
-                   categoryKey === 'strategy' ? 'Strategy Guide' : 'Reference'}
-                </h4>
-                <div className="space-y-1">
-                  {topics.map((topic) => (
+            {filteredTopics.length === 0 && searchQuery ? (
+              <div className="text-center py-8 text-gray-500">
+                <Search size={48} className="mx-auto mb-4 text-gray-300" />
+                <p>No topics found matching "{searchQuery}"</p>
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="mt-4 text-primary-600 hover:text-primary-700 text-sm"
+                >
+                  Clear search
+                </button>
+              </div>
+            ) : (
+              Object.entries(categories).map(([categoryKey, topics]) => 
+                topics.length > 0 && (
+                  <div key={categoryKey} className="mb-4">
+                    <h4 className="text-sm font-medium text-gray-600 uppercase tracking-wide mb-2">
+                      {categoryKey === 'basics' ? 'Getting Started' :
+                       categoryKey === 'gameplay' ? 'Game Mechanics' :
+                       categoryKey === 'strategy' ? 'Strategy Guide' : 'Reference'}
+                    </h4>
+                    <div className="space-y-1">
+                      {topics.map((topic) => (
                     <button
                       key={topic.id}
                       onClick={() => selectTopic(topic)}
@@ -292,11 +377,13 @@ export default function HelpScreen() {
                         <topic.icon size={16} />
                         <span>{topic.title}</span>
                       </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+                      </button>
+                      ))}
+                    </div>
+                  </div>
+                )
+              )
+            )}
           </div>
         </div>
 
@@ -314,7 +401,7 @@ export default function HelpScreen() {
               <div className="flex items-center space-x-2">
                 <button
                   onClick={() => navigateToTopic('prev')}
-                  disabled={currentIndex === 0}
+                  disabled={currentIndex === 0 || filteredTopics.length === 0}
                   className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <ChevronLeft size={16} />
@@ -322,7 +409,7 @@ export default function HelpScreen() {
                 </button>
                 <button
                   onClick={() => navigateToTopic('next')}
-                  disabled={currentIndex === helpTopics.length - 1}
+                  disabled={currentIndex === filteredTopics.length - 1 || filteredTopics.length === 0}
                   className="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Next
@@ -372,7 +459,7 @@ export default function HelpScreen() {
 
       {/* Navigation Tips */}
       <div className="mt-6 card p-4">
-        <h4 className="font-semibold text-gray-900 mb-3">Navigation Tips</h4>
+        <h4 className="font-semibold text-gray-900 mb-3">Navigation & Keyboard Shortcuts</h4>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
           <div className="flex items-center space-x-2">
             <span className="text-blue-600">•</span>
@@ -383,12 +470,20 @@ export default function HelpScreen() {
             <span className="text-gray-600">Use Back button to return</span>
           </div>
           <div className="flex items-center space-x-2">
-            <span className="text-blue-600">•</span>
-            <span className="text-gray-600">Help button always available</span>
+            <kbd className="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-xs font-mono">F1</kbd>
+            <span className="text-gray-600">Open Help</span>
           </div>
           <div className="flex items-center space-x-2">
-            <span className="text-blue-600">•</span>
-            <span className="text-gray-600">Menu button returns to main screen</span>
+            <kbd className="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-xs font-mono">T</kbd>
+            <span className="text-gray-600">Tutorial (Help)</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <kbd className="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-xs font-mono">C</kbd>
+            <span className="text-gray-600">Consulting (Context Tips)</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <kbd className="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-xs font-mono">A</kbd>
+            <span className="text-gray-600">Analysis (Pro-Forma)</span>
           </div>
         </div>
       </div>

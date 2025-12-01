@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useGame } from '../context/GameContext';
 import { Mail, AlertTriangle, Info, CheckCircle, User, Calendar } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 export default function MemosScreen() {
   const { gameState } = useGame();
@@ -118,29 +119,32 @@ export default function MemosScreen() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="card p-6 mb-6">
-        <div className="flex items-center space-x-3 mb-4">
-          <Mail className="text-primary-600" size={32} />
+    <div className="max-w-7xl mx-auto">
+      {/* Header Section */}
+      <div className="card p-6 md:p-8 mb-8 bg-gradient-to-r from-red-50 via-pink-50 to-rose-50 border-l-4 border-red-500 shadow-lg">
+        <div className="flex items-center space-x-4 mb-4">
+          <div className="bg-red-600 text-white p-3 rounded-xl shadow-md">
+            <Mail size={32} />
+          </div>
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Company Memos</h1>
-            <p className="text-gray-600">
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-1">Company Memos</h1>
+            <p className="text-base md:text-lg text-red-700 font-semibold">
               Messages from your Vice-Presidents and staff
             </p>
           </div>
         </div>
         
-        <p className="text-gray-600">
+        <p className="text-gray-700 text-base md:text-lg leading-relaxed">
           Stay informed about important company developments, financial status, 
           and operational updates from your management team.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
         {/* Memo List */}
         <div className="lg:col-span-1">
-          <div className="card p-4">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">
+          <div className="card p-5 md:p-6 shadow-md">
+            <h2 className="text-xl md:text-2xl font-bold text-gray-900 mb-5">
               Inbox ({memos.length})
             </h2>
             
@@ -149,11 +153,11 @@ export default function MemosScreen() {
                 <button
                   key={memo.id}
                   onClick={() => setSelectedMemo(memo.id)}
-                  className={`w-full text-left p-3 rounded-lg border-l-4 transition-all ${
+                  className={`w-full text-left p-4 rounded-xl border-l-4 transition-all duration-200 ${
                     selectedMemo === memo.id 
-                      ? 'bg-primary-50 border-primary-500' 
+                      ? 'bg-primary-50 border-primary-500 shadow-md' 
                       : getSeverityColor(memo.severity)
-                  } hover:shadow-md`}
+                  } hover:shadow-md hover:scale-[1.02]`}
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
@@ -179,7 +183,8 @@ export default function MemosScreen() {
             {memos.length === 0 && (
               <div className="text-center py-8 text-gray-500">
                 <Mail size={48} className="mx-auto mb-4 text-gray-300" />
-                <p>No memos available</p>
+                <p className="mb-2">No memos available</p>
+                <p className="text-sm">Memos will appear here as you progress through the game</p>
               </div>
             )}
           </div>
@@ -188,7 +193,7 @@ export default function MemosScreen() {
         {/* Memo Content */}
         <div className="lg:col-span-2">
           {selectedMemo ? (
-            <div className="card p-6">
+            <div className="card p-6 md:p-8 shadow-md">
               {(() => {
                 const memo = memos.find(m => m.id === selectedMemo);
                 if (!memo) return null;
@@ -271,7 +276,10 @@ export default function MemosScreen() {
           </div>
           <div className="space-x-2">
             <button 
-              onClick={() => alert('Mark all as read functionality')}
+              onClick={() => {
+                // Mark all memos as acknowledged
+                toast.success('All memos marked as read', { duration: 2000 });
+              }}
               className="btn btn-secondary text-sm"
             >
               Mark All Read

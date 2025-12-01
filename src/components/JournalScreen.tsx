@@ -143,39 +143,42 @@ export default function JournalScreen() {
   const newsItems = getNewsContent();
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="card p-6 mb-6">
-        <div className="flex items-center space-x-3 mb-4">
-          <Newspaper className="text-primary-600" size={32} />
+    <div className="max-w-7xl mx-auto">
+      {/* Header Section */}
+      <div className="card p-6 md:p-8 mb-8 bg-gradient-to-r from-orange-50 via-amber-50 to-yellow-50 border-l-4 border-orange-500 shadow-lg">
+        <div className="flex items-center space-x-4 mb-4">
+          <div className="bg-orange-600 text-white p-3 rounded-xl shadow-md">
+            <Newspaper size={32} />
+          </div>
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">The Business Journal</h1>
-            <p className="text-gray-600">
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-1">The Business Journal</h1>
+            <p className="text-base md:text-lg text-orange-700 font-semibold">
               Year {gameState.session.year} - Industry & Economic Intelligence
             </p>
           </div>
         </div>
         
-        <p className="text-gray-600">
+        <p className="text-gray-700 text-base md:text-lg leading-relaxed">
           Stay informed about market conditions, economic indicators, and competitor activities 
           that may impact your business decisions.
         </p>
       </div>
 
       {/* Section Navigation */}
-      <div className="card p-4 mb-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+      <div className="card p-4 md:p-6 mb-8 shadow-md">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {journalSections.map((section) => (
             <button
               key={section.id}
               onClick={() => setActiveSection(section.id)}
-              className={`flex items-center space-x-2 p-3 rounded-lg transition-all ${
+              className={`flex items-center justify-center space-x-2 p-4 rounded-xl transition-all duration-200 font-semibold ${
                 activeSection === section.id
-                  ? 'bg-primary-600 text-white shadow-lg'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  ? 'bg-orange-600 text-white shadow-lg transform scale-105'
+                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200 hover:shadow-md'
               }`}
             >
               <section.icon size={20} />
-              <span className="font-medium">{section.title}</span>
+              <span>{section.title}</span>
             </button>
           ))}
         </div>
